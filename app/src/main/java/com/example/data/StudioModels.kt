@@ -97,7 +97,7 @@ data class UserProfile(
     val phone: String = "",
     val avatarUrl: String = "",
     val onboardingComplete: Boolean = false,
-    val darkModeEnabled: Boolean = false,
+    val darkModeEnabled: Boolean = true,
     val online: Boolean = false,
     val lastLat: Double = 0.0,
     val lastLng: Double = 0.0,

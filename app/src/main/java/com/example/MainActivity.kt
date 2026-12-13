@@ -127,7 +127,7 @@ private fun SubhaFrameAppRoot(isWindowBlurred: Boolean) {
 
     val user = currentUser
     if (user == null) {
-        SubhaFrameStudioTheme(darkTheme = false) {
+        SubhaFrameStudioTheme(darkTheme = true) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AuthGateScreen(onAuthSuccess = {})
                 AntiScreenshotShieldOverlay(visible = isWindowBlurred || lifecycleShieldActive)
@@ -195,7 +195,7 @@ private fun AuthenticatedStudioShell(
     val busyMessage by viewModel.busyMessage.collectAsStateWithLifecycle()
     val loginGpsChecked by viewModel.loginGpsChecked.collectAsStateWithLifecycle()
 
-    val isDarkTheme = localDarkOverride ?: (userProfile?.darkModeEnabled ?: false)
+    val isDarkTheme = localDarkOverride ?: true
 
     // Request Android 13+ POST_NOTIFICATIONS runtime permission cleanly so Admin live alerts pop up in the system shade
     val notificationPermLauncher = rememberLauncherForActivityResult(
@@ -575,7 +575,7 @@ private fun AuthenticatedStudioShell(
             if (!busyMessage.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(50.dp),
-                    color = Color(0xEC3E0810),
+                    color = Color(0xF014141A),
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)

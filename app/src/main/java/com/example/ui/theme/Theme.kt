@@ -1,7 +1,6 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -14,60 +13,60 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Devipaksha Sharodiya — "Sharodiya Alo" Light Color Scheme
+// NAUX.PARTY — Crisp Swiss Light Color Scheme (Optional Light Mode)
 private val SubhaFrameLightColorScheme = lightColorScheme(
-    primary = SindoorCrimson,
-    onPrimary = Color(0xFFFFFBF4),
-    primaryContainer = SindoorSoftTint,
-    onPrimaryContainer = RoyalMaroonMid,
-    secondary = TempleGold,
-    onSecondary = Color(0xFF261013),
-    secondaryContainer = MarigoldSoftTint,
-    onSecondaryContainer = Color(0xFF5A3B09),
-    tertiary = RoyalMaroonMid,
-    onTertiary = Color(0xFFFFF8EC),
-    tertiaryContainer = MarigoldSoftTint,
-    onTertiaryContainer = MahoganyInk,
-    background = KoraSilkIvory,
-    onBackground = MahoganyInk,
-    surface = SandalwoodPaper,
-    onSurface = MahoganyInk,
-    surfaceVariant = WarmParchment,
-    onSurfaceVariant = TerracottaSlate,
-    outline = KoraGoldHairline,
-    outlineVariant = Color(0xFFEBD9BC),
-    error = RoseHeart,
+    primary = NauxLightInk,
+    onPrimary = Color.White,
+    primaryContainer = NauxLightVoltTint,
+    onPrimaryContainer = NauxLightInk,
+    secondary = NauxViolet,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFECE9FF),
+    onSecondaryContainer = Color(0xFF2B2166),
+    tertiary = NauxLightVoltInk,
+    onTertiary = Color.White,
+    tertiaryContainer = NauxLightVoltTint,
+    onTertiaryContainer = NauxLightInk,
+    background = NauxLightCanvas,
+    onBackground = NauxLightInk,
+    surface = NauxLightSurface,
+    onSurface = NauxLightInk,
+    surfaceVariant = NauxLightVariant,
+    onSurfaceVariant = NauxLightSlate,
+    outline = NauxLightHairline,
+    outlineVariant = NauxLightHairline,
+    error = NauxCoral,
     onError = Color.White,
-    errorContainer = RoseSoftTint,
-    onErrorContainer = RoseHeart
+    errorContainer = NauxCoralLightBg,
+    onErrorContainer = NauxCoral
 )
 
-// Devipaksha Sharodiya — "Sandhya Aarati" Royal Velvet Dark Color Scheme
+// NAUX.PARTY — Signature Obsidian Dark Studio Console Color Scheme (Default)
 private val SubhaFrameDarkColorScheme = darkColorScheme(
-    primary = DiyaGold,
-    onPrimary = SandhyaVelvetCanvas,
-    primaryContainer = Color(0xFF3E181E),
-    onPrimaryContainer = DiyaGold,
-    secondary = BrightAltaRose,
-    onSecondary = SandhyaVelvetCanvas,
-    secondaryContainer = Color(0xFF45131D),
-    onSecondaryContainer = Color(0xFFFFCBD1),
-    tertiary = TempleGold,
-    onTertiary = SandhyaVelvetCanvas,
-    tertiaryContainer = Color(0xFF35220F),
-    onTertiaryContainer = DiyaGold,
-    background = SandhyaVelvetCanvas,
-    onBackground = ShankhaIvoryInk,
-    surface = TempleBurgundyGlass,
-    onSurface = ShankhaIvoryInk,
-    surfaceVariant = VelvetCardElevated,
-    onSurfaceVariant = SandalwoodMistInk,
-    outline = VelvetHairline,
-    outlineVariant = Color(0xFF3A1A20),
-    error = Color(0xFFF87171),
-    onError = SandhyaVelvetCanvas,
-    errorContainer = Color(0xFF4A1720),
-    onErrorContainer = Color(0xFFFECACA)
+    primary = NauxVolt,
+    onPrimary = NauxObsidianCanvas,
+    primaryContainer = NauxVoltContainer,
+    onPrimaryContainer = NauxVolt,
+    secondary = NauxViolet,
+    onSecondary = Color.White,
+    secondaryContainer = NauxVioletContainer,
+    onSecondaryContainer = Color(0xFFD5CEFF),
+    tertiary = NauxVolt,
+    onTertiary = NauxObsidianCanvas,
+    tertiaryContainer = NauxVoltContainer,
+    onTertiaryContainer = NauxVolt,
+    background = NauxObsidianCanvas,
+    onBackground = NauxChalkInk,
+    surface = NauxCarbonSurface,
+    onSurface = NauxChalkInk,
+    surfaceVariant = NauxCarbonElevated,
+    onSurfaceVariant = NauxZincInk,
+    outline = NauxHairlineStrong,
+    outlineVariant = NauxHairline,
+    error = NauxCoral,
+    onError = Color.White,
+    errorContainer = NauxCoralDarkBg,
+    onErrorContainer = Color(0xFFFFB3BC)
 )
 
 @Immutable
@@ -89,58 +88,58 @@ data class StudioExtendedColors(
 
 val LocalStudioColors = staticCompositionLocalOf {
     StudioExtendedColors(
-        glassSurface = SandalwoodPaper.copy(alpha = 0.94f),
-        glassBorder = KoraGoldHairline,
-        ambientGlow = TempleGold.copy(alpha = 0.22f),
-        goldAccent = TempleGold,
-        sindoorAccent = SindoorCrimson,
-        heroStart = RoyalMaroonDeep,
-        heroMid = RoyalMaroonMid,
-        heroEnd = RoyalMaroonHighlight,
-        liveGreen = LiveGreen,
-        liveGreenContainer = LiveGreenSoft,
-        heartRed = RoseHeart,
-        darkChrome = RoyalMaroonDeep,
-        isDark = false
+        glassSurface = NauxCarbonSurface.copy(alpha = 0.94f),
+        glassBorder = NauxHairline,
+        ambientGlow = NauxVolt.copy(alpha = 0.14f),
+        goldAccent = NauxVolt,
+        sindoorAccent = NauxViolet,
+        heroStart = NauxCarbonSurface,
+        heroMid = NauxCarbonElevated,
+        heroEnd = NauxObsidianCanvas,
+        liveGreen = NauxLiveGreen,
+        liveGreenContainer = NauxLiveGreenDarkBg,
+        heartRed = NauxCoral,
+        darkChrome = NauxCarbonSurface,
+        isDark = true
     )
 }
 
 @Composable
 fun SubhaFrameStudioTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) SubhaFrameDarkColorScheme else SubhaFrameLightColorScheme
     val extendedColors = if (darkTheme) {
         StudioExtendedColors(
-            glassSurface = TempleBurgundyGlass.copy(alpha = 0.92f),
-            glassBorder = DiyaGold.copy(alpha = 0.30f),
-            ambientGlow = DiyaGold.copy(alpha = 0.18f),
-            goldAccent = DiyaGold,
-            sindoorAccent = BrightAltaRose,
-            heroStart = Color(0xFF2A070D),
-            heroMid = Color(0xFF4C0D18),
-            heroEnd = Color(0xFF210509),
-            liveGreen = BrightEmerald,
-            liveGreenContainer = Color(0xFF0A2E20),
-            heartRed = Color(0xFFFB7185),
-            darkChrome = Color(0xFF280B10),
+            glassSurface = NauxCarbonSurface.copy(alpha = 0.94f),
+            glassBorder = NauxHairline,
+            ambientGlow = NauxVolt.copy(alpha = 0.14f),
+            goldAccent = NauxVolt,
+            sindoorAccent = NauxViolet,
+            heroStart = Color(0xFF141419),
+            heroMid = Color(0xFF1A1A23),
+            heroEnd = NauxObsidianCanvas,
+            liveGreen = NauxLiveGreen,
+            liveGreenContainer = NauxLiveGreenDarkBg,
+            heartRed = NauxCoral,
+            darkChrome = Color(0xFF131318),
             isDark = true
         )
     } else {
         StudioExtendedColors(
-            glassSurface = SandalwoodPaper.copy(alpha = 0.95f),
-            glassBorder = KoraGoldHairline,
-            ambientGlow = TempleGold.copy(alpha = 0.22f),
-            goldAccent = TempleGold,
-            sindoorAccent = SindoorCrimson,
-            heroStart = RoyalMaroonDeep,
-            heroMid = RoyalMaroonMid,
-            heroEnd = RoyalMaroonHighlight,
-            liveGreen = LiveGreen,
-            liveGreenContainer = LiveGreenSoft,
-            heartRed = RoseHeart,
-            darkChrome = RoyalMaroonDeep,
+            glassSurface = NauxLightSurface.copy(alpha = 0.96f),
+            glassBorder = NauxLightHairline,
+            ambientGlow = NauxViolet.copy(alpha = 0.10f),
+            goldAccent = NauxLightInk,
+            sindoorAccent = NauxViolet,
+            heroStart = Color(0xFF111115),
+            heroMid = Color(0xFF1B1B22),
+            heroEnd = Color(0xFF0D0D11),
+            liveGreen = Color(0xFF15803D),
+            liveGreenContainer = NauxLiveGreenLightBg,
+            heartRed = NauxCoral,
+            darkChrome = Color(0xFF111115),
             isDark = false
         )
     }
@@ -151,8 +150,7 @@ fun SubhaFrameStudioTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    // Status bar sits over Royal Maroon curved hero banners in both light & dark Sharodiya themes
-                    isAppearanceLightStatusBars = false
+                    isAppearanceLightStatusBars = !darkTheme
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }

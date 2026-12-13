@@ -135,7 +135,7 @@ internal fun AdminHomeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // 1. Executive Studio Summary Banner Card
+        // 1. Sleek naux.party Studio Console Overview Card
         item(key = "home_summary") {
             Box(
                 modifier = Modifier
@@ -146,11 +146,11 @@ internal fun AdminHomeTab(
                             colors = listOf(studioColors.heroStart, studioColors.heroMid)
                         )
                     )
-                    .border(1.dp, DiyaGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color(0xFF2B2B36), RoundedCornerShape(22.dp))
             ) {
                 SharodiyaLotusWatermarkCanvas(
                     tint = DiyaGold,
-                    alpha = 0.13f,
+                    alpha = 0.09f,
                     modifier = Modifier.matchParentSize()
                 )
                 Column(
@@ -161,13 +161,30 @@ internal fun AdminHomeTab(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(studioColors.liveGreen)
+                                )
+                                Text(
+                                    text = "STUDIO CONSOLE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF9494A3)
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Studio Overview",
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = Color(0xFFFFF8EC)
+                                color = Color(0xFFF5F5F7)
                             )
                             Text(
-                                text = if (photos.isEmpty()) "Ready for your first upload" else "$dlOnCount Downloads ON • $dlOffCount OFF",
+                                text = if (photos.isEmpty()) "Ready for your first drop" else "$dlOnCount Downloads ON  •  $dlOffCount OFF",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DiyaGold
                             )
@@ -182,8 +199,8 @@ internal fun AdminHomeTab(
                                     text = "$totalPending Pending",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF28070C),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    color = Color(0xFF08080A),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -193,10 +210,10 @@ internal fun AdminHomeTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        HomeKpiBox("Media", "${photos.size}", Modifier.weight(1f))
-                        HomeKpiBox("DL On", "$dlOnCount", Modifier.weight(1f))
-                        HomeKpiBox("Clients", "${clients.size}", Modifier.weight(1f))
-                        HomeKpiBox("Online", "${onlineClients.size}", Modifier.weight(1f))
+                        HomeKpiBox("MEDIA", "${photos.size}", Modifier.weight(1f))
+                        HomeKpiBox("DL ON", "$dlOnCount", Modifier.weight(1f))
+                        HomeKpiBox("CLIENTS", "${clients.size}", Modifier.weight(1f))
+                        HomeKpiBox("ONLINE", "${onlineClients.size}", Modifier.weight(1f))
                     }
                 }
             }
@@ -298,15 +315,15 @@ internal fun AdminHomeTab(
                                 }
                                 Surface(
                                     onClick = { onReviewUnlockRequest(req, true) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (studioColors.isDark) DiyaGold else SindoorCrimson
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = MaterialTheme.colorScheme.primary
                                 ) {
                                     Text(
                                         text = "Allow",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                                     )
                                 }
                                 IconButton(
@@ -416,8 +433,8 @@ internal fun AdminHomeTab(
 private fun HomeKpiBox(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0x36FFFFFF),
-        border = BorderStroke(0.8.dp, DiyaGold.copy(alpha = 0.3f)),
+        color = Color(0x16FFFFFF),
+        border = BorderStroke(1.dp, Color(0x22FFFFFF)),
         modifier = modifier
     ) {
         Column(
@@ -428,7 +445,7 @@ private fun HomeKpiBox(label: String, value: String, modifier: Modifier = Modifi
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFF8EC)
+                color = Color(0xFFF5F5F7)
             )
             Text(
                 text = label,
@@ -555,8 +572,8 @@ internal fun AdminUploadAndWatermarkTab(
                                             proofingOnUpload
                                         )
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (studioColors.isDark) DiyaGold else SindoorCrimson,
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("bulk_uploader_button")
@@ -569,19 +586,19 @@ internal fun AdminUploadAndWatermarkTab(
                                         Icon(
                                             Icons.Rounded.CloudUpload,
                                             contentDescription = "Upload Photos",
-                                            tint = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(26.dp)
                                         )
                                         Text(
                                             text = "Upload Photos",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (studioColors.isDark) Color(0xFF1A070B) else Color.White
+                                            color = MaterialTheme.colorScheme.onPrimary
                                         )
                                         Text(
-                                            text = "100% Lossless",
+                                            text = "100% LOSSLESS",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (studioColors.isDark) Color(0xFF3E181E) else Color(0xFFFCE8EA)
+                                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
                                         )
                                     }
                                 }
@@ -947,8 +964,8 @@ internal fun AdminUploadAndWatermarkTab(
 
                             MagneticActionButton(
                                 text = "Save Watermark",
-                                containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
-                                contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                                 testTagName = "save_watermark_button",
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { onSaveWatermarkConfig(previewConfig) }
@@ -1247,8 +1264,8 @@ internal fun AdminInboxTab(
                                                     MagneticActionButton(
                                                         text = "Enable Download",
                                                         icon = Icons.Rounded.Check,
-                                                        containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
-                                                        contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary,
                                                         testTagName = "approve_unlock_${req.id}",
                                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                                         modifier = Modifier.weight(1f),
@@ -1458,8 +1475,8 @@ internal fun AdminInboxTab(
                                 MagneticActionButton(
                                     text = if (notifScope == NotificationTargetScope.ALL) "Send to All Users" else "Send Notification",
                                     icon = Icons.Rounded.Send,
-                                    containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
-                                    contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                     testTagName = "admin_send_notification_button",
                                     modifier = Modifier.fillMaxWidth().height(50.dp),
                                     onClick = {
@@ -1619,10 +1636,9 @@ internal fun SegmentedPillRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val studioColors = LocalStudioColors.current
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(50.dp),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -1636,19 +1652,15 @@ internal fun SegmentedPillRow(
                 val active = idx == selectedIndex
                 Surface(
                     onClick = { onSelect(idx) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (active) {
-                        if (studioColors.isDark) DiyaGold else SindoorCrimson
-                    } else Color.Transparent,
+                    shape = RoundedCornerShape(50.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) {
-                            if (studioColors.isDark) Color(0xFF1A070B) else Color.White
-                        } else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

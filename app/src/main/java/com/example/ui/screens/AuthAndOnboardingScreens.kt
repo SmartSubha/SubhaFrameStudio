@@ -114,40 +114,6 @@ fun AuthGateScreen(
     val studioColors = LocalStudioColors.current
 
     StudioLuxuryBackdrop {
-        // Clean Royal Maroon Curved Top Crown (Devipaksha Sharodiya silhouette)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            studioColors.heroStart,
-                            studioColors.heroMid,
-                            studioColors.heroEnd
-                        )
-                    )
-                )
-        ) {
-            SharodiyaLotusWatermarkCanvas(
-                tint = DiyaGold,
-                alpha = 0.12f,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(1.5.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, DiyaGold.copy(alpha = 0.72f), Color.Transparent)
-                        )
-                    )
-            )
-        }
-
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -158,10 +124,105 @@ fun AuthGateScreen(
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
         ) {
+            // Signature naux.party live status telemetry pill
+            Surface(
+                shape = RoundedCornerShape(50.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(studioColors.liveGreen)
+                    )
+                    Text(
+                        text = "STUDIO LIVE  •  ORIGINAL DELIVERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(30.dp))
+
+            // Clean Circular Studio Emblem with Volt rim
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(114.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f), CircleShape)
+            ) {
+                CircularStudioLogo(size = 98.dp)
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                text = StudioConstants.BRAND_TRADEMARK,
+                fontFamily = CinzelHeritageFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 2.6.sp,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(22.dp))
+
+            Text(
+                text = "High Quality\nPhoto Delivery",
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                text = "Lossless originals, cinema videos, and private studio curation — straight to your device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+
+            Spacer(Modifier.height(22.dp))
+
+            // Signature naux.party compact feature pills
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("4K LOSSLESS", "LIVE SYNC", "PROTECTED").forEach { tag ->
+                    Surface(
+                        shape = RoundedCornerShape(50.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(34.dp))
+
             FloatingGlassCard(
-                cornerRadius = 26.dp,
+                cornerRadius = 24.dp,
                 enableTilt = false,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -169,52 +230,8 @@ fun AuthGateScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 26.dp, vertical = 30.dp)
+                        .padding(18.dp)
                 ) {
-                    // Crisp Circular Studio Emblem with clean gold ring (zero overlap!)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(116.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
-                            .border(1.5.dp, DiyaGold.copy(alpha = 0.75f), CircleShape)
-                    ) {
-                        CircularStudioLogo(size = 98.dp)
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        text = StudioConstants.BRAND_TRADEMARK,
-                        fontFamily = CinzelHeritageFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        letterSpacing = 2.6.sp,
-                        color = studioColors.goldAccent,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-                    SharodiyaAlponaDivider(accentColor = studioColors.goldAccent)
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = "High Quality Photo Delivery",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Original-resolution photos, cinema videos, and private album selection.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(26.dp))
-
                     if (isSigningIn) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -222,13 +239,13 @@ fun AuthGateScreen(
                             modifier = Modifier.height(54.dp)
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.2.dp,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "Signing in...",
+                                text = "Connecting to Vault...",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -238,9 +255,8 @@ fun AuthGateScreen(
                             text = "Sign in with Google",
                             icon = Icons.Rounded.Login,
                             testTagName = "google_sign_in_button",
-                            containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
-                            contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4),
-                            borderColor = DiyaGold.copy(alpha = 0.65f),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp),
@@ -268,10 +284,10 @@ fun AuthGateScreen(
                     }
 
                     if (!authError.isNullOrBlank()) {
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -286,7 +302,7 @@ fun AuthGateScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +311,7 @@ fun AuthGateScreen(
                 Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
-                    tint = studioColors.sindoorAccent,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(6.dp))

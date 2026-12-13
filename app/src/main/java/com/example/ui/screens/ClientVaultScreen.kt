@@ -154,72 +154,70 @@ fun ClientVaultScreen(
 
     StudioLuxuryBackdrop {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Crisp, Compact Royal Maroon Header (Clean 1-row chrome, photo-first!)
-            Box(
+            // Minimalist naux.party Top Bar (Clean, borderless darkroom chrome)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(studioColors.heroStart, studioColors.heroMid)
-                        )
-                    )
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SharodiyaLotusWatermarkCanvas(
-                    tint = DiyaGold,
-                    alpha = 0.11f,
-                    modifier = Modifier.matchParentSize()
-                )
-                Column(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        SubhaFrameBrandMark(compact = true, forceLightInk = true)
-                        Spacer(Modifier.weight(1f))
+                    SubhaFrameBrandMark(compact = true)
+                    Spacer(Modifier.weight(1f))
 
-                        // Meet SMART SUBHA Portfolio
-                        IconButton(
+                    // Compact matte pill icon actions
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
                             onClick = onOpenPortfolio,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(36.dp)
                                 .testTag("meet_smart_subha_chip")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Language,
-                                contentDescription = "Meet SMART SUBHA Portfolio",
-                                tint = DiyaGold,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Language,
+                                    contentDescription = "Meet SMART SUBHA Portfolio",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
 
-                        // Notification Bell
-                        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                            IconButton(
+                        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                            Surface(
                                 onClick = onOpenNotifications,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .testTag("notifications_inbox_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Notifications,
-                                    contentDescription = "Studio Notifications",
-                                    tint = if (unreadNotificationCount > 0) DiyaGold else Color(0xFFFDF5E8),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Notifications,
+                                        contentDescription = "Studio Notifications",
+                                        tint = if (unreadNotificationCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                             if (unreadNotificationCount > 0) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFFE11D48),
+                                    color = studioColors.heartRed,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(top = 5.dp, end = 5.dp)
                                         .size(15.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -234,30 +232,31 @@ fun ClientVaultScreen(
                             }
                         }
 
-                        // Theme Toggle
-                        IconButton(
+                        Surface(
                             onClick = onToggleTheme,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(36.dp)
                                 .testTag("theme_toggle_button")
                         ) {
-                            Icon(
-                                imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = "Switch Theme",
-                                tint = Color(0xFFFDF5E8),
-                                modifier = Modifier.size(19.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                    contentDescription = "Switch Theme",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
                         }
 
-                        Spacer(Modifier.width(4.dp))
-
-                        // Profile Avatar
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x33FFFFFF))
-                                .border(1.4.dp, DiyaGold, CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(1.4.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                 .clickable(onClick = onOpenProfileDrawer)
                                 .testTag("profile_drawer_button"),
                             contentAlignment = Alignment.Center
@@ -274,54 +273,54 @@ fun ClientVaultScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.AccountCircle,
                                     contentDescription = "Profile & Settings",
-                                    tint = DiyaGold,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
                     }
+                }
 
-                    // Clean 1-Tap Return Bar when Admin previews Client View
-                    if (isSuperAdmin) {
-                        Surface(
-                            onClick = onSwitchToAdminCommand,
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0x45120306),
-                            border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("admin_mode_switcher_pill")
+                // Clean 1-Tap Return Pill when Admin previews Client View
+                if (isSuperAdmin) {
+                    Surface(
+                        onClick = onSwitchToAdminCommand,
+                        shape = RoundedCornerShape(50.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_mode_switcher_pill")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AdminPanelSettings,
-                                    contentDescription = null,
-                                    tint = DiyaGold,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Client Preview Mode",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFFFFF8EC),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "Back to Admin →",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DiyaGold
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "CLIENT PREVIEW MODE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "Admin Studio →",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
             }
 
-            // Clean Category Filter Chips (only shown when browsing Gallery, hidden on Album tab for cleaner UX)
+            // Signature naux.party Category Selector Pills
             if (selectedFolderTab != "Album & Mood Board") {
                 val galleryCategories = remember {
                     StudioConstants.GALLERY_TABS.filter { it != "Album & Mood Board" }
@@ -330,13 +329,13 @@ fun ClientVaultScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     galleryCategories.forEach { tab ->
                         val isSelected = selectedFolderTab == tab
-                        val activeBg = if (studioColors.isDark) DiyaGold else SindoorCrimson
-                        val activeFg = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4)
+                        val activeBg = MaterialTheme.colorScheme.primary
+                        val activeFg = MaterialTheme.colorScheme.onPrimary
                         Surface(
                             onClick = { onSelectFolderTab(tab) },
                             shape = RoundedCornerShape(50.dp),
@@ -349,13 +348,13 @@ fun ClientVaultScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
                             ) {
                                 if (tab == "Videos") {
                                     Icon(
                                         imageVector = Icons.Rounded.Videocam,
                                         contentDescription = null,
-                                        tint = if (isSelected) activeFg else MaterialTheme.colorScheme.primary,
+                                        tint = if (isSelected) activeFg else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(Modifier.width(5.dp))
@@ -364,7 +363,7 @@ fun ClientVaultScreen(
                                     text = tab,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) activeFg else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) activeFg else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -458,12 +457,12 @@ fun ClientVaultScreen(
             }
         }
 
-        // Clean Single-Row Floating Bottom Navigation Pill
+        // Sleek naux.party Floating Console Bottom Pill
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             color = studioColors.darkChrome,
-            border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.45f)),
-            shadowElevation = 14.dp,
+            border = BorderStroke(1.dp, Color(0xFF282834)),
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -532,7 +531,7 @@ private fun SharodiyaBottomNavPill(
         label = "nav_pill_bg"
     )
     val contentTint by animateColorAsState(
-        targetValue = if (selected) Color(0xFF28070C) else Color(0xFFF6E7D3),
+        targetValue = if (selected) Color(0xFF08080A) else Color(0xFFA0A0B0),
         animationSpec = tween(200),
         label = "nav_pill_fg"
     )
@@ -612,9 +611,9 @@ private fun HeroDeliverySpotlightCard(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x38000000),
+                                Color(0x3008080A),
                                 Color.Transparent,
-                                Color(0xD91A0509)
+                                Color(0xE008080A)
                             )
                         )
                     )
@@ -627,17 +626,18 @@ private fun HeroDeliverySpotlightCard(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = if (photo.isVideoAsset()) "LATEST VIDEO" else "LATEST DELIVERY",
+                    text = if (photo.isVideoAsset()) "LATEST VIDEO" else "LATEST DROP",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF28070C),
+                    color = Color(0xFF08080A),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
             Surface(
                 onClick = onToggleFavorite,
                 shape = CircleShape,
-                color = Color(0x881A0509),
+                color = Color(0x9908080A),
+                border = BorderStroke(1.dp, Color(0x33FFFFFF)),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(12.dp)
@@ -664,12 +664,12 @@ private fun HeroDeliverySpotlightCard(
                     Text(
                         text = photo.title,
                         style = MaterialTheme.typography.titleLarge,
-                        color = Color(0xFFFFF8EC),
+                        color = Color(0xFFF5F5F7),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${photo.folder} • ${photo.fileSizeLabel}",
+                        text = "${photo.folder}  •  ${photo.fileSizeLabel}",
                         style = MaterialTheme.typography.labelSmall,
                         color = DiyaGold
                     )
@@ -688,7 +688,7 @@ private fun HeroDeliverySpotlightCard(
                             Icon(
                                 imageVector = Icons.Rounded.Download,
                                 contentDescription = "Save to device",
-                                tint = Color(0xFF28070C),
+                                tint = Color(0xFF08080A),
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(5.dp))
@@ -696,7 +696,7 @@ private fun HeroDeliverySpotlightCard(
                                 text = "Save",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF28070C)
+                                color = Color(0xFF08080A)
                             )
                         }
                     }
@@ -704,8 +704,8 @@ private fun HeroDeliverySpotlightCard(
                     Surface(
                         onClick = onRequestUnlock,
                         shape = RoundedCornerShape(50.dp),
-                        color = if (hasPendingUnlock) studioColors.liveGreen else SindoorCrimson,
-                        border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.7f)),
+                        color = if (hasPendingUnlock) studioColors.liveGreen else Color(0xCC14141A),
+                        border = BorderStroke(1.dp, if (hasPendingUnlock) studioColors.liveGreen else Color(0x55FFFFFF)),
                         modifier = Modifier.testTag("hero_request_access_button")
                     ) {
                         Row(
@@ -851,7 +851,8 @@ private fun VaultPhotoMasonryCard(
                 Surface(
                     onClick = onToggleFavorite,
                     shape = CircleShape,
-                    color = Color(0x8814080B),
+                    color = Color(0x9908080A),
+                    border = BorderStroke(1.dp, Color(0x28FFFFFF)),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp)
@@ -873,8 +874,9 @@ private fun VaultPhotoMasonryCard(
                 // Clean View-Only Indicator Pill when Download is OFF
                 if (!photo.allowDownload) {
                     Surface(
-                        color = Color(0xB31A070B),
+                        color = Color(0xCC08080A),
                         shape = RoundedCornerShape(50.dp),
+                        border = BorderStroke(1.dp, Color(0x2EFFFFFF)),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .padding(8.dp)
@@ -893,7 +895,7 @@ private fun VaultPhotoMasonryCard(
                             Text(
                                 text = if (hasPendingUnlock) "Requested" else "Download Off",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFFFF8EC)
+                                color = Color(0xFFF5F5F7)
                             )
                         }
                     }
@@ -929,7 +931,7 @@ private fun VaultPhotoMasonryCard(
                     Surface(
                         onClick = onDownloadOriginal,
                         shape = CircleShape,
-                        color = if (studioColors.isDark) DiyaGold else SindoorCrimson,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(36.dp)
                             .testTag("download_original_button_${photo.id}")
@@ -938,7 +940,7 @@ private fun VaultPhotoMasonryCard(
                             Icon(
                                 imageVector = Icons.Rounded.Download,
                                 contentDescription = "Save lossless original to device",
-                                tint = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -947,7 +949,8 @@ private fun VaultPhotoMasonryCard(
                     Surface(
                         onClick = onRequestUnlock,
                         shape = CircleShape,
-                        color = if (hasPendingUnlock) studioColors.liveGreenContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (hasPendingUnlock) studioColors.liveGreenContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, if (hasPendingUnlock) studioColors.liveGreen else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .size(36.dp)
                             .testTag("request_access_button_${photo.id}")
@@ -956,7 +959,7 @@ private fun VaultPhotoMasonryCard(
                             Icon(
                                 imageVector = if (hasPendingUnlock) Icons.Rounded.Check else Icons.Rounded.Lock,
                                 contentDescription = if (hasPendingUnlock) "Download access requested" else "Request download access",
-                                tint = if (hasPendingUnlock) studioColors.liveGreen else MaterialTheme.colorScheme.primary,
+                                tint = if (hasPendingUnlock) studioColors.liveGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
@@ -1023,9 +1026,8 @@ private fun EmptyVaultState(
                     MagneticActionButton(
                         text = "Open Admin Studio to Upload",
                         icon = Icons.Rounded.PhotoLibrary,
-                        containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
-                        contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4),
-                        borderColor = DiyaGold.copy(alpha = 0.6f),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         onClick = onOpenAdmin,
                         testTagName = "empty_open_admin_button"
                     )

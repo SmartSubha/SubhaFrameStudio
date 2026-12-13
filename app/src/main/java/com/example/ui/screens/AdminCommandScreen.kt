@@ -172,118 +172,114 @@ fun AdminCommandScreen(
 
     StudioLuxuryBackdrop {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Crisp Single-Row Royal Maroon Admin Header (Compact, Zero Clutter!)
-            Box(
+            // Minimalist naux.party Admin Console Top Bar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(studioColors.heroStart, studioColors.heroMid)
-                        )
-                    )
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                SharodiyaLotusWatermarkCanvas(
-                    tint = DiyaGold,
-                    alpha = 0.11f,
-                    modifier = Modifier.matchParentSize()
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                SubhaFrameBrandMark(compact = true)
+                Spacer(Modifier.weight(1f))
+
+                // Compact 1-Tap Switch to Client Gallery
+                Surface(
+                    onClick = onSwitchToNormalUserView,
+                    shape = RoundedCornerShape(50.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                    modifier = Modifier.testTag("mode_pill_normal_user_view")
                 ) {
-                    SubhaFrameBrandMark(compact = true, forceLightInk = true)
-                    Spacer(Modifier.weight(1f))
-
-                    // Compact 1-Tap Switch to Client Gallery
-                    Surface(
-                        onClick = onSwitchToNormalUserView,
-                        shape = RoundedCornerShape(50.dp),
-                        color = Color(0x45120306),
-                        border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.65f)),
-                        modifier = Modifier.testTag("mode_pill_normal_user_view")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Visibility,
-                                contentDescription = "Switch to Client View",
-                                tint = DiyaGold,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "Client",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFF8EC)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Visibility,
+                            contentDescription = "Switch to Client View",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Client",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                }
 
-                    Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
 
-                    IconButton(
-                        onClick = onOpenPortfolio,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("admin_portfolio_button")
-                    ) {
+                Surface(
+                    onClick = onOpenPortfolio,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("admin_portfolio_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Language,
                             contentDescription = "Meet SMART SUBHA Portfolio",
-                            tint = DiyaGold,
-                            modifier = Modifier.size(19.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+                }
 
-                    IconButton(
-                        onClick = onToggleTheme,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("admin_theme_toggle")
-                    ) {
+                Spacer(Modifier.width(6.dp))
+
+                Surface(
+                    onClick = onToggleTheme,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("admin_theme_toggle")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                             contentDescription = "Switch Theme",
-                            tint = Color(0xFFFFF8EC),
-                            modifier = Modifier.size(19.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
+                }
 
-                    Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x33FFFFFF))
-                            .border(1.4.dp, DiyaGold, CircleShape)
-                            .clickable(onClick = onOpenProfileDrawer)
-                            .testTag("admin_profile_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val avatar = userProfile?.avatarUrl.orEmpty()
-                        if (avatar.isNotBlank() && avatar.startsWith("http")) {
-                            AsyncImage(
-                                model = avatar,
-                                contentDescription = "Admin Profile & Settings",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = "Admin Profile & Settings",
-                                tint = DiyaGold,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.4.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        .clickable(onClick = onOpenProfileDrawer)
+                        .testTag("admin_profile_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val avatar = userProfile?.avatarUrl.orEmpty()
+                    if (avatar.isNotBlank() && avatar.startsWith("http")) {
+                        AsyncImage(
+                            model = avatar,
+                            contentDescription = "Admin Profile & Settings",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountCircle,
+                            contentDescription = "Admin Profile & Settings",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }
@@ -381,12 +377,12 @@ fun AdminCommandScreen(
             }
         }
 
-        // Clean 4-Tab Floating Sharodiya Admin Bottom Navigation Bar
+        // Sleek naux.party 4-Tab Floating Console Bottom Navigation Pill
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             color = studioColors.darkChrome,
-            border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.45f)),
-            shadowElevation = 14.dp,
+            border = BorderStroke(1.dp, Color(0xFF282834)),
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -457,7 +453,7 @@ private fun AdminNavPill(
         label = "admin_nav_bg"
     )
     val contentTint by animateColorAsState(
-        targetValue = if (selected) Color(0xFF28070C) else Color(0xFFF6E7D3),
+        targetValue = if (selected) Color(0xFF08080A) else Color(0xFFA0A0B0),
         animationSpec = tween(200),
         label = "admin_nav_fg"
     )

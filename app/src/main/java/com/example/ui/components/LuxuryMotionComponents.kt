@@ -126,8 +126,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Clean, breathable Devipaksha Sharodiya canvas with subtle ambient warmth —
- * zero wireframe clutter so photos and UI controls stand out with museum-grade clarity.
+ * Signature naux.party atmospheric darkroom backdrop — pitch obsidian canvas
+ * with a soft subtle top-center ambient violet/volt halo and zero visual clutter.
  */
 @Composable
 fun StudioLuxuryBackdrop(
@@ -137,73 +137,74 @@ fun StudioLuxuryBackdrop(
 ) {
     val studioColors = LocalStudioColors.current
     val bg = MaterialTheme.colorScheme.background
-    val gold = studioColors.goldAccent
+    val primaryGlow = if (studioColors.isDark) studioColors.sindoorAccent else studioColors.goldAccent
+    val secondaryGlow = studioColors.goldAccent
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bg)
             .drawBehind {
-                val topGlowCenter = Offset(size.width * 0.5f, 0f)
+                val topCenter = Offset(size.width * 0.5f, -size.height * 0.05f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            gold.copy(alpha = if (studioColors.isDark) 0.10f else 0.08f),
+                            primaryGlow.copy(alpha = if (studioColors.isDark) 0.14f else 0.05f),
                             Color.Transparent
                         ),
-                        center = topGlowCenter,
-                        radius = size.minDimension * 0.85f
+                        center = topCenter,
+                        radius = size.minDimension * 0.95f
                     ),
-                    radius = size.minDimension * 0.85f,
-                    center = topGlowCenter
+                    radius = size.minDimension * 0.95f,
+                    center = topCenter
                 )
+                if (studioColors.isDark) {
+                    val cornerGlow = Offset(size.width * 0.88f, size.height * 0.14f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                secondaryGlow.copy(alpha = 0.06f),
+                                Color.Transparent
+                            ),
+                            center = cornerGlow,
+                            radius = size.minDimension * 0.55f
+                        ),
+                        radius = size.minDimension * 0.55f,
+                        center = cornerGlow
+                    )
+                }
             },
         content = content
     )
 }
 
 /**
- * Reusable subtle Alpona Lotus Mandala canvas overlay for curved Royal Maroon Sharodiya banners.
+ * Minimalist naux.party geometric studio sound/lens wave rings overlay for dark hero panels.
  */
 @Composable
 fun SharodiyaLotusWatermarkCanvas(
     tint: Color = DiyaGold,
-    alpha: Float = 0.14f,
+    alpha: Float = 0.10f,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
-        val c = Offset(size.width * 0.88f, size.height * 0.48f)
-        val r = size.minDimension * 0.95f
+        val c = Offset(size.width * 0.90f, size.height * 0.50f)
+        val r = size.minDimension * 0.85f
         val lineColor = tint.copy(alpha = alpha)
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4f)
         drawCircle(color = lineColor, radius = r, center = c, style = stroke)
-        drawCircle(color = lineColor, radius = r * 0.65f, center = c, style = stroke)
-        drawCircle(color = lineColor, radius = r * 0.30f, center = c, style = stroke)
-        val petals = 12
-        for (i in 0 until petals) {
-            val a = i * (2.0 * PI / petals)
-            val tip = Offset(c.x + (r * cos(a)).toFloat(), c.y + (r * sin(a)).toFloat())
-            val l = Offset(c.x + (r * 0.58f * cos(a - 0.19)).toFloat(), c.y + (r * 0.58f * sin(a - 0.19)).toFloat())
-            val rt = Offset(c.x + (r * 0.58f * cos(a + 0.19)).toFloat(), c.y + (r * 0.58f * sin(a + 0.19)).toFloat())
-            val p = androidx.compose.ui.graphics.Path().apply {
-                moveTo(c.x, c.y)
-                lineTo(l.x, l.y)
-                lineTo(tip.x, tip.y)
-                lineTo(rt.x, rt.y)
-                close()
-            }
-            drawPath(p, color = lineColor, style = stroke)
-        }
+        drawCircle(color = lineColor.copy(alpha = alpha * 0.7f), radius = r * 0.66f, center = c, style = stroke)
+        drawCircle(color = lineColor.copy(alpha = alpha * 0.45f), radius = r * 0.34f, center = c, style = stroke)
     }
 }
 
 /**
- * Editorial Sharodiya ornamental hairline divider (─── ◆ ✦ ◆ ───).
+ * Minimal naux.party hairline divider with subtle center dot.
  */
 @Composable
 fun SharodiyaAlponaDivider(
     modifier: Modifier = Modifier,
-    accentColor: Color = LocalStudioColors.current.goldAccent
+    accentColor: Color = MaterialTheme.colorScheme.outlineVariant
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -214,35 +215,27 @@ fun SharodiyaAlponaDivider(
             modifier = Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, accentColor.copy(alpha = 0.55f))
-                    )
-                )
+                .background(accentColor.copy(alpha = 0.7f))
         )
-        Text(
-            text = "  ◆ ✦ ◆  ",
-            fontFamily = CinzelHeritageFamily,
-            fontSize = 10.sp,
-            color = accentColor,
-            fontWeight = FontWeight.Bold
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 10.dp)
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(LocalStudioColors.current.goldAccent.copy(alpha = 0.8f))
         )
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(accentColor.copy(alpha = 0.55f), Color.Transparent)
-                    )
-                )
+                .background(accentColor.copy(alpha = 0.7f))
         )
     }
 }
 
 /**
- * Crisp Editorial Studio Card with refined hairline border, clean elevation,
- * and subtle tactile press response (zero heavy muddy shadows).
+ * Sleek naux.party matte carbon surface card with razor-crisp 1dp hairline border
+ * and subtle spring tactile press feedback.
  */
 @Composable
 fun FloatingGlassCard(
@@ -257,14 +250,14 @@ fun FloatingGlassCard(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.985f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "card_scale"
     )
 
     val shape = RoundedCornerShape(cornerRadius)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val borderColor = if (isPressed) {
-        studioColors.goldAccent.copy(alpha = 0.85f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
     } else {
         MaterialTheme.colorScheme.outlineVariant
     }
@@ -272,8 +265,8 @@ fun FloatingGlassCard(
     Surface(
         shape = shape,
         color = surfaceColor,
-        shadowElevation = if (studioColors.isDark) 2.dp else 3.dp,
-        tonalElevation = if (studioColors.isDark) 2.dp else 0.dp,
+        shadowElevation = if (studioColors.isDark) 0.dp else 2.dp,
+        tonalElevation = 0.dp,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .graphicsLayer {
@@ -300,8 +293,7 @@ fun FloatingGlassCard(
 }
 
 /**
- * Magnetic Action Button with spring press scale (0.94f), magnetic pull offset,
- * tactile radial feedback, and passing light shimmer sweep.
+ * Signature naux.party tactile pill CTA button with spring press scale and subtle sweep.
  */
 @Composable
 fun MagneticActionButton(
@@ -315,7 +307,7 @@ fun MagneticActionButton(
     borderColor: Color? = null,
     shimmerEnabled: Boolean = true,
     enabled: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -323,18 +315,18 @@ fun MagneticActionButton(
     var magY by remember { mutableFloatStateOf(0f) }
 
     val animScale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed && enabled) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "mag_scale"
     )
     val animX by animateFloatAsState(
         targetValue = magX,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
         label = "mag_x"
     )
     val animY by animateFloatAsState(
         targetValue = magY,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
         label = "mag_y"
     )
 
@@ -343,22 +335,22 @@ fun MagneticActionButton(
         initialValue = -0.6f,
         targetValue = 1.6f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmer_x"
     )
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(50.dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
         shape = shape,
-        color = if (enabled) containerColor else containerColor.copy(alpha = 0.45f),
+        color = if (enabled) containerColor else containerColor.copy(alpha = 0.4f),
         contentColor = contentColor,
         border = borderColor?.let { BorderStroke(1.dp, it) },
-        shadowElevation = if (pressed) 2.dp else 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .testTag(testTagName)
             .graphicsLayer {
@@ -371,8 +363,8 @@ fun MagneticActionButton(
                 if (!enabled) return@pointerInput
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
-                        magX = (magX + dragAmount.x * 0.12f).coerceIn(-10f, 10f)
-                        magY = (magY + dragAmount.y * 0.12f).coerceIn(-6f, 6f)
+                        magX = (magX + dragAmount.x * 0.10f).coerceIn(-8f, 8f)
+                        magY = (magY + dragAmount.y * 0.10f).coerceIn(-5f, 5f)
                         change.consume()
                     },
                     onDragEnd = {
@@ -390,13 +382,13 @@ fun MagneticActionButton(
             modifier = Modifier
                 .drawBehind {
                     if (shimmerEnabled && enabled) {
-                        val bandWidth = size.width * 0.35f
+                        val bandWidth = size.width * 0.30f
                         val startX = shimmerProgress * size.width
                         drawRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.White.copy(alpha = 0.18f),
+                                    Color.White.copy(alpha = 0.14f),
                                     Color.Transparent
                                 ),
                                 start = Offset(startX, 0f),
@@ -423,7 +415,7 @@ fun MagneticActionButton(
                 }
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = contentColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -435,22 +427,23 @@ fun MagneticActionButton(
 }
 
 /**
- * Circular uploaded "SUBHA Frame STUDIO" emblem with "SMART SUBHA ®" trademark underneath.
+ * Circular uploaded "SUBHA Frame STUDIO" emblem framed with a crisp naux.party signal rim.
  */
 @Composable
 fun CircularStudioLogo(
     size: Dp = 44.dp,
     modifier: Modifier = Modifier
 ) {
+    val studioColors = LocalStudioColors.current
+    val rimColor = if (studioColors.isDark) studioColors.goldAccent.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outline
     Image(
         painter = painterResource(id = R.drawable.img_subhaframe_logo_circle),
         contentDescription = "SubhaFrame Studio Logo — SMART SUBHA ®",
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = DiyaGold, spotColor = DiyaGold)
             .clip(CircleShape)
-            .border(1.8.dp, DiyaGold.copy(alpha = 0.92f), CircleShape)
+            .border(1.5.dp, rimColor, CircleShape)
     )
 }
 
@@ -460,8 +453,15 @@ fun SubhaFrameBrandMark(
     compact: Boolean = false,
     forceLightInk: Boolean = false
 ) {
-    val inkColor = if (forceLightInk) Color(0xFFFFF8EC) else MaterialTheme.colorScheme.onSurface
-    val subColor = if (forceLightInk) DiyaGold else MaterialTheme.colorScheme.primary
+    val studioColors = LocalStudioColors.current
+    val inkColor = if (forceLightInk) Color(0xFFF5F5F7) else MaterialTheme.colorScheme.onSurface
+    val subColor = if (forceLightInk) {
+        DiyaGold
+    } else if (studioColors.isDark) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     if (compact) {
         Row(
@@ -469,14 +469,15 @@ fun SubhaFrameBrandMark(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = modifier
         ) {
-            CircularStudioLogo(size = 38.dp)
+            CircularStudioLogo(size = 36.dp)
             Column(verticalArrangement = Arrangement.Center) {
                 Text(
-                    text = "SubhaFrame Studio",
+                    text = "SubhaFrame",
                     fontFamily = PlayfairDisplayFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    lineHeight = 17.sp,
+                    fontSize = 16.sp,
+                    letterSpacing = (-0.4).sp,
+                    lineHeight = 18.sp,
                     color = inkColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -484,9 +485,9 @@ fun SubhaFrameBrandMark(
                 Text(
                     text = StudioConstants.BRAND_TRADEMARK,
                     fontFamily = CinzelHeritageFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 9.sp,
-                    letterSpacing = 1.4.sp,
+                    letterSpacing = 1.2.sp,
                     color = subColor,
                     maxLines = 1
                 )
@@ -498,14 +499,14 @@ fun SubhaFrameBrandMark(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = modifier
         ) {
-            CircularStudioLogo(size = 104.dp)
+            CircularStudioLogo(size = 96.dp)
             Text(
                 text = StudioConstants.BRAND_TRADEMARK,
                 fontFamily = CinzelHeritageFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 2.6.sp,
-                color = DiyaGold,
+                fontSize = 11.sp,
+                letterSpacing = 2.4.sp,
+                color = subColor,
                 textAlign = TextAlign.Center
             )
         }
@@ -862,7 +863,7 @@ fun AntiScreenshotShieldOverlay(visible: Boolean) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xF51A070B)),
+                .background(Color(0xF708080A)),
             contentAlignment = Alignment.Center
         ) {
             Column(
