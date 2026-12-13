@@ -6,14 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.EaseInOutSine
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -65,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -75,17 +66,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
+import com.example.data.StudioConstants
+import com.example.ui.components.CircularStudioLogo
 import com.example.ui.components.FloatingGlassCard
 import com.example.ui.components.MagneticActionButton
+import com.example.ui.components.SharodiyaAlponaDivider
+import com.example.ui.components.SharodiyaLotusWatermarkCanvas
+import com.example.ui.components.StudioLuxuryBackdrop
 import com.example.ui.components.SubhaFrameBrandMark
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DeepNavyTeal
+import com.example.ui.theme.CinzelHeritageFamily
+import com.example.ui.theme.DiyaGold
 import com.example.ui.theme.LocalStudioColors
+import com.example.ui.theme.SindoorCrimson
 import com.example.util.LocationVerificationHelper
 import kotlinx.coroutines.launch
 
@@ -113,48 +111,40 @@ fun AuthGateScreen(
         )
     }
 
-    val floatTransition = rememberInfiniteTransition(label = "logo_float")
-    val floatY by floatTransition.animateFloat(
-        initialValue = -7f,
-        targetValue = 7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3200, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "float_y"
-    )
+    val studioColors = LocalStudioColors.current
 
-    val bgColor = MaterialTheme.colorScheme.background
-    val primaryGlow = MaterialTheme.colorScheme.primary
-    val goldGlow = ChampagneGold
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgColor)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
-    ) {
-        // Architectural ambient radial lighting
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primaryGlow.copy(alpha = 0.14f), Color.Transparent),
-                    center = Offset(size.width * 0.2f, size.height * 0.22f),
-                    radius = size.minDimension * 0.72f
-                ),
-                radius = size.minDimension * 0.72f,
-                center = Offset(size.width * 0.2f, size.height * 0.22f)
+    StudioLuxuryBackdrop {
+        // Clean Royal Maroon Curved Top Crown (Devipaksha Sharodiya silhouette)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            studioColors.heroStart,
+                            studioColors.heroMid,
+                            studioColors.heroEnd
+                        )
+                    )
+                )
+        ) {
+            SharodiyaLotusWatermarkCanvas(
+                tint = DiyaGold,
+                alpha = 0.12f,
+                modifier = Modifier.fillMaxSize()
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(goldGlow.copy(alpha = 0.13f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.78f),
-                    radius = size.minDimension * 0.65f
-                ),
-                radius = size.minDimension * 0.65f,
-                center = Offset(size.width * 0.85f, size.height * 0.78f)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, DiyaGold.copy(alpha = 0.72f), Color.Transparent)
+                        )
+                    )
             )
         }
 
@@ -162,67 +152,62 @@ fun AuthGateScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
-                .widthIn(max = 460.dp)
+                .align(Alignment.Center)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .widthIn(max = 440.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
-            // Floating Brand Emblem Card
             FloatingGlassCard(
-                cornerRadius = 28.dp,
-                enableTilt = true,
-                modifier = Modifier
-                    .offset(y = floatY.dp)
-                    .fillMaxWidth()
+                cornerRadius = 26.dp,
+                enableTilt = false,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 34.dp)
+                        .padding(horizontal = 26.dp, vertical = 30.dp)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(50.dp)
+                    // Crisp Circular Studio Emblem with clean gold ring (zero overlap!)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(116.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+                            .border(1.5.dp, DiyaGold.copy(alpha = 0.75f), CircleShape)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "PRIVATE HIGH-RESOLUTION VAULT",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        CircularStudioLogo(size = 98.dp)
                     }
 
-                    Spacer(Modifier.height(24.dp))
-
-                    // Circular uploaded studio logo with SMART SUBHA ® trademark underneath
-                    SubhaFrameBrandMark(
-                        compact = false,
-                        forceLightInk = false,
-                        modifier = Modifier.padding(vertical = 6.dp)
-                    )
-
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     Text(
-                        text = "Private Client Photo Delivery",
+                        text = StudioConstants.BRAND_TRADEMARK,
+                        fontFamily = CinzelHeritageFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 2.6.sp,
+                        color = studioColors.goldAccent,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+                    SharodiyaAlponaDivider(accentColor = studioColors.goldAccent)
+                    Spacer(Modifier.height(16.dp))
+
+                    Text(
+                        text = "High Quality Photo Delivery",
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Sign in with Google to access your encrypted gallery, lossless downloads, retouching proofs, and live studio sync.",
+                        text = "Original-resolution photos, cinema videos, and private album selection.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -234,7 +219,7 @@ fun AuthGateScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.height(52.dp)
+                            modifier = Modifier.height(54.dp)
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
@@ -243,7 +228,7 @@ fun AuthGateScreen(
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "Verifying Google account...",
+                                text = "Signing in...",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -253,8 +238,9 @@ fun AuthGateScreen(
                             text = "Sign in with Google",
                             icon = Icons.Rounded.Login,
                             testTagName = "google_sign_in_button",
-                            containerColor = DeepNavyTeal,
-                            contentColor = Color.White,
+                            containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
+                            contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4),
+                            borderColor = DiyaGold.copy(alpha = 0.65f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp),
@@ -300,7 +286,7 @@ fun AuthGateScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -309,12 +295,12 @@ fun AuthGateScreen(
                 Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = studioColors.sindoorAccent,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "Protected Content • Zero-Trust Encrypted Access",
+                    text = "Protected Private Studio Vault",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,16 +368,12 @@ fun ClientOnboardingScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
-    ) {
+    StudioLuxuryBackdrop {
         Column(
             modifier = Modifier
+                .align(Alignment.Center)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
@@ -635,18 +617,14 @@ fun ActiveLoginGpsGateScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
-    ) {
+    StudioLuxuryBackdrop {
         FloatingGlassCard(
             cornerRadius = 24.dp,
             enableTilt = false,
             modifier = Modifier
+                .align(Alignment.Center)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .widthIn(max = 440.dp)
                 .padding(24.dp)
         ) {

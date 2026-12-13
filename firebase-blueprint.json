@@ -249,6 +249,33 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["recipientEmail", "recipientName", "eventType", "subject", "status", "createdAt"]
+    },
+    "StudioNotification": {
+      "title": "StudioNotification",
+      "description": "Direct real-time notification or message pushed by Admin to all users, specific clients, or selected client groups.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "targetScope": { "type": "string", "enum": ["ALL", "SPECIFIC", "MULTI"] },
+        "targetUids": { "type": "array" },
+        "broadcastAll": { "type": "boolean" },
+        "senderName": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "priority": { "type": "string", "enum": ["NORMAL", "URGENT"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "message",
+        "targetScope",
+        "targetUids",
+        "broadcastAll",
+        "senderName",
+        "senderUid",
+        "priority",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -287,6 +314,10 @@
     "/email_notifications/{notifId}": {
       "schema": { "$ref": "#/entities/EmailNotificationLog" },
       "description": "SendGrid Cloud Function email notification queue and audit logs."
+    },
+    "/studio_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/StudioNotification" },
+      "description": "Admin-to-client real-time push notifications and studio announcements."
     }
   }
 }

@@ -1,13 +1,5 @@
 package com.example.ui.screens
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -43,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
@@ -55,17 +46,14 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MusicOff
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -88,24 +76,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.StudioConfig
 import com.example.data.VaultPhoto
 import com.example.ui.components.BeforeAfterComparisonSlider
-import com.example.ui.components.FloatingGlassCard
 import com.example.ui.components.MagneticActionButton
 import com.example.ui.components.StudioAsyncPhoto
 import com.example.ui.components.WatermarkOverlay
 import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DeepNavyTeal
 import com.example.ui.theme.LocalStudioColors
-import com.example.util.LocationVerificationHelper
 import com.example.util.SoundNotificationEngine
 import kotlinx.coroutines.delay
 
@@ -143,8 +125,6 @@ fun PhotoLightboxDialog(
             )
         } else Offset.Zero
     }
-
-    val unlockPrice = if (photo.priceInr > 0) photo.priceInr else studioConfig.pricePerPhoto
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -349,15 +329,15 @@ fun PhotoLightboxDialog(
                     )
                 }
 
-                // Primary Download / Razorpay Unlock CTA
+                // Primary Download / Download OFF Access Request CTA
                 if (!photo.allowDownload) {
                     MagneticActionButton(
-                        text = "Pay ₹$unlockPrice to Smart Subha To Download This",
+                        text = "Downloads Off • Request Access",
                         icon = Icons.Rounded.Lock,
                         containerColor = Color(0xFF2B2418),
                         contentColor = Color(0xFFF9F2E4),
                         borderColor = ChampagneGold,
-                        testTagName = "lightbox_pay_unlock_button",
+                        testTagName = "lightbox_request_access_button",
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
@@ -365,21 +345,21 @@ fun PhotoLightboxDialog(
                     )
                     if (isSuperAdminBypass) {
                         MagneticActionButton(
-                            text = "Admin: Download Free (Lossless Bypass)",
+                            text = "Admin: Save to Device Gallery",
                             icon = Icons.Rounded.AutoAwesome,
-                            containerColor = DeepNavyTeal,
-                            contentColor = Color.White,
-                            testTagName = "lightbox_admin_free_button",
+                            containerColor = ChampagneGold,
+                            contentColor = Color(0xFF0A0D12),
+                            testTagName = "lightbox_admin_direct_button",
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onDownloadOriginal
                         )
                     }
                 } else {
                     MagneticActionButton(
-                        text = "Download Original (100% Lossless)",
+                        text = "Save Original to Device (100% Lossless)",
                         icon = Icons.Rounded.Download,
-                        containerColor = DeepNavyTeal,
-                        contentColor = Color.White,
+                        containerColor = ChampagneGold,
+                        contentColor = Color(0xFF0A0D12),
                         testTagName = "lightbox_download_original_button",
                         modifier = Modifier
                             .fillMaxWidth()
@@ -387,288 +367,6 @@ fun PhotoLightboxDialog(
                         onClick = onDownloadOriginal
                     )
                 }
-            }
-        }
-    }
-}
-
-private fun launchUpiOrExternalIntent(context: Context, url: String): Boolean {
-    return try {
-        val intent = if (url.startsWith("intent://")) {
-            Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
-        } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(Intent.createChooser(intent, "Complete UPI Payment").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: Exception) {
-        try {
-            val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(fallback)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
-}
-
-/**
- * Return-Safe UPI & Razorpay Checkout Modal.
- * Launches embedded Razorpay WebView that hands off `upi://`, `tez://`, `phonepe://`, `paytmmp://`,
- * and `intent://` links cleanly to external UPI apps and returns seamlessly back to this modal.
- */
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun RazorpayUnlockModal(
-    photo: VaultPhoto,
-    studioConfig: StudioConfig,
-    isBusy: Boolean,
-    onDismiss: () -> Unit,
-    onSubmitTransactionId: (String) -> Unit
-) {
-    val context = LocalContext.current
-    val price = if (photo.priceInr > 0) photo.priceInr else studioConfig.pricePerPhoto
-    val baseUrl = studioConfig.razorpayBaseUrl.trimEnd('/')
-    val paymentUrl = "$baseUrl/$price"
-
-    var txnId by remember { mutableStateOf("") }
-    var inputError by remember { mutableStateOf<String?>(null) }
-    var showEmbeddedRazorpay by remember { mutableStateOf(false) }
-    var launchedUpiAppNotice by remember { mutableStateOf(false) }
-    var webProgress by remember { mutableIntStateOf(0) }
-
-    BackHandler {
-        if (showEmbeddedRazorpay) {
-            showEmbeddedRazorpay = false
-        } else {
-            onDismiss()
-        }
-    }
-
-    if (showEmbeddedRazorpay) {
-        Dialog(
-            onDismissRequest = { showEmbeddedRazorpay = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                Surface(color = Color(0xFF0D1114), modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-                    ) {
-                        IconButton(onClick = { showEmbeddedRazorpay = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Back to Transaction ID", tint = Color.White)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Smart Subha Razorpay UPI (₹$price)", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                            Text("Opens GPay / PhonePe / Paytm & returns here automatically", style = MaterialTheme.typography.labelSmall, color = ChampagneGold)
-                        }
-                        TextButton(onClick = { showEmbeddedRazorpay = false }) {
-                            Text("Done / Enter ID", color = ChampagneGold)
-                        }
-                    }
-                }
-                if (webProgress in 1..99) {
-                    LinearProgressIndicator(
-                        progress = { webProgress / 100f },
-                        color = ChampagneGold,
-                        modifier = Modifier.fillMaxWidth().height(3.dp)
-                    )
-                }
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.javaScriptCanOpenWindowsAutomatically = true
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                    webProgress = newProgress
-                                }
-                            }
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                    val target = request?.url?.toString() ?: return false
-                                    val lower = target.lowercase()
-                                    val isUpiOrIntent = lower.startsWith("upi://") ||
-                                        lower.startsWith("tez://") ||
-                                        lower.startsWith("gpay://") ||
-                                        lower.startsWith("phonepe://") ||
-                                        lower.startsWith("paytmmp://") ||
-                                        lower.startsWith("bhim://") ||
-                                        lower.startsWith("credpay://") ||
-                                        lower.startsWith("intent://")
-                                    if (isUpiOrIntent) {
-                                        launchedUpiAppNotice = true
-                                        launchUpiOrExternalIntent(ctx, target)
-                                        // Return straight to the TXN ID entry screen once the user comes back
-                                        showEmbeddedRazorpay = false
-                                        return true
-                                    }
-                                    return false
-                                }
-                            }
-                            loadUrl(paymentUrl)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                )
-            }
-        }
-        return
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        FloatingGlassCard(
-            cornerRadius = 24.dp,
-            enableTilt = false,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiaryContainer
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = ChampagneGold,
-                            modifier = Modifier
-                                .padding(10.dp)
-                                .size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Unlock Lossless Original",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = photo.title,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close modal")
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Step 1: Pay ₹$price via UPI / Razorpay",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Opens GPay, PhonePe, Paytm or BHIM smoothly and returns you right back to this screen to submit your Payment / UTR ID.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                if (launchedUpiAppNotice) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = LocalStudioColors.current.liveGreenContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Welcome back from your UPI app! Paste your Razorpay Payment ID or UPI UTR below for instant unlock.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                MagneticActionButton(
-                    text = "Pay ₹$price with UPI Apps (In-App)",
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    containerColor = DeepNavyTeal,
-                    contentColor = Color.White,
-                    testTagName = "razorpay_pay_button",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    onClick = { showEmbeddedRazorpay = true }
-                )
-
-                TextButton(
-                    onClick = {
-                        launchedUpiAppNotice = true
-                        LocationVerificationHelper.openExternalUrl(context, paymentUrl)
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Or open checkout in external browser")
-                }
-
-                OutlinedTextField(
-                    value = txnId,
-                    onValueChange = { txnId = it; inputError = null },
-                    label = { Text("Step 2: Razorpay / UPI Payment ID") },
-                    placeholder = { Text("e.g., pay_Qx92Lm78 or 12-digit UTR") },
-                    leadingIcon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("razorpay_txn_input")
-                )
-
-                if (!inputError.isNullOrBlank()) {
-                    Text(
-                        text = inputError!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                MagneticActionButton(
-                    text = if (isBusy) "Submitting..." else "Submit Instant Unlock Request",
-                    testTagName = "razorpay_submit_unlock_button",
-                    enabled = !isBusy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    onClick = {
-                        if (txnId.trim().length < 3) {
-                            inputError = "Please enter your Razorpay Payment / UPI UTR ID."
-                        } else {
-                            onSubmitTransactionId(txnId.trim())
-                        }
-                    }
-                )
             }
         }
     }

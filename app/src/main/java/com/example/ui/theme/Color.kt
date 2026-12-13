@@ -2,33 +2,60 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// SubhaFrame Studio — Architectural Editorial Light Palette
-val WarmAlabaster = Color(0xFFF7F6F2)
-val StudioPaper = Color(0xFFFFFFFF)
-val SoftLinen = Color(0xFFF0EEE8)
-val HairlineStone = Color(0xFFE5E2DC)
-val ObsidianInk = Color(0xFF111827)
-val SlateInk = Color(0xFF4B5563)
-val MutedSlate = Color(0xFF6B7280)
+// Devipaksha Sharodiya — Refined Editorial Light Palette ("Sharodiya Alo")
+val KoraSilkIvory = Color(0xFFFAF6F0)
+val SandalwoodPaper = Color(0xFFFFFFFF)
+val WarmParchment = Color(0xFFF3ECE1)
+val KoraGoldHairline = Color(0xFFE7DAC6)
+val MahoganyInk = Color(0xFF1F1114)
+val TerracottaSlate = Color(0xFF634E4B)
+val MutedSandalInk = Color(0xFF8A726D)
 
-// Signature Navy-Emerald & Champagne Gold Accents
-val DeepNavyTeal = Color(0xFF0F4C5C)
-val StudioEmerald = Color(0xFF0F766E)
-val EmeraldSoftTint = Color(0xFFE6F4F1)
-val ChampagneGold = Color(0xFFC89B54)
-val GoldSoftTint = Color(0xFFF9F2E4)
-val RoseHeart = Color(0xFFDC2626)
-val RoseSoftTint = Color(0xFFFEE2E2)
-val LiveGreen = Color(0xFF10B981)
-val LiveGreenSoft = Color(0xFFD1FAE5)
+// Signature Devipaksha Sindoor Crimson & Temple Gold Accents
+val SindoorCrimson = Color(0xFF9E1B2B)
+val AltaVermilion = Color(0xFFBE2236)
+val RoyalMaroonDeep = Color(0xFF3A0911)
+val RoyalMaroonMid = Color(0xFF5D111E)
+val RoyalMaroonHighlight = Color(0xFF7D1929)
+val SindoorSoftTint = Color(0xFFFBECEF)
 
-// SubhaFrame Studio — Deep Midnight Gallery Dark Palette
-val MidnightCanvas = Color(0xFF080B10)
-val CharcoalGlass = Color(0xFF111827)
-val CharcoalElevated = Color(0xFF182234)
-val DarkHairline = Color(0xFF263042)
-val IvoryInk = Color(0xFFF8F7F4)
-val MistInk = Color(0xFF9CA3AF)
-val BrightEmerald = Color(0xFF2DD4BF)
-val BrightNavyTeal = Color(0xFF38BDF8)
-val BrightGold = Color(0xFFE5B96E)
+val TempleGold = Color(0xFFC28B2C)
+val DiyaGold = Color(0xFFE5B85B)
+val MarigoldSoftTint = Color(0xFFFAF2E1)
+
+val RoseHeart = Color(0xFFD61F4B)
+val RoseSoftTint = Color(0xFFFFE7ED)
+val LiveGreen = Color(0xFF15803D)
+val LiveGreenSoft = Color(0xFFE2F7EA)
+
+// Devipaksha Sharodiya — Refined Editorial Dark Palette ("Sandhya Aarati")
+val SandhyaVelvetCanvas = Color(0xFF12090B)
+val TempleBurgundyGlass = Color(0xFF1D1013)
+val VelvetCardElevated = Color(0xFF28171B)
+val VelvetHairline = Color(0xFF3D2429)
+val ShankhaIvoryInk = Color(0xFFFAF4EC)
+val SandalwoodMistInk = Color(0xFFBFA9A2)
+val BrightAltaRose = Color(0xFFE85668)
+val BrightEmerald = Color(0xFF34D399)
+
+// Backward-compatible semantic aliases mapped to the Devipaksha Sharodiya palette
+val WarmAlabaster = KoraSilkIvory
+val StudioPaper = SandalwoodPaper
+val SoftLinen = WarmParchment
+val HairlineStone = KoraGoldHairline
+val ObsidianInk = MahoganyInk
+val SlateInk = TerracottaSlate
+val MutedSlate = MutedSandalInk
+val DeepNavyTeal = SindoorCrimson
+val StudioEmerald = TempleGold
+val EmeraldSoftTint = SindoorSoftTint
+val ChampagneGold = DiyaGold
+val GoldSoftTint = MarigoldSoftTint
+val MidnightCanvas = SandhyaVelvetCanvas
+val CharcoalGlass = TempleBurgundyGlass
+val CharcoalElevated = VelvetCardElevated
+val DarkHairline = VelvetHairline
+val IvoryInk = ShankhaIvoryInk
+val MistInk = SandalwoodMistInk
+val BrightNavyTeal = BrightAltaRose
+val BrightGold = DiyaGold

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -55,14 +54,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.AdminExperienceMode
 import com.example.data.StudioConfig
 import com.example.data.StudioConstants
 import com.example.data.UserProfile
-import com.example.ui.components.CircularStudioLogo
 import com.example.ui.components.MagneticActionButton
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepNavyTeal
@@ -83,7 +80,6 @@ fun ProfileDrawerSheet(
     totalPhotosCount: Int,
     favoritedCount: Int,
     editRequestsCount: Int,
-    totalEarningsInr: Long,
     unlockedCount: Int,
     totalClientsCount: Int,
     onlineClientsCount: Int,
@@ -101,9 +97,7 @@ fun ProfileDrawerSheet(
     val studioColors = LocalStudioColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var razorpayInput by remember(studioConfig.razorpayBaseUrl) { mutableStateOf(studioConfig.razorpayBaseUrl) }
     var whatsappInput by remember(studioConfig.whatsappUrl) { mutableStateOf(studioConfig.whatsappUrl) }
-    var priceInput by remember(studioConfig.pricePerPhoto) { mutableStateOf(studioConfig.pricePerPhoto.toString()) }
     var studioNameInput by remember(studioConfig.studioName) { mutableStateOf(studioConfig.studioName) }
 
     ModalBottomSheet(
@@ -257,10 +251,10 @@ fun ProfileDrawerSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    StatMiniTile("Earnings", "₹$totalEarningsInr", Modifier.weight(1f))
-                    StatMiniTile("Unlocked", "$unlockedCount", Modifier.weight(1f))
-                    StatMiniTile("Clients", "$totalClientsCount ($onlineClientsCount live)", Modifier.weight(1.2f))
-                    StatMiniTile("Pending", "$pendingActionsCount", Modifier.weight(0.9f))
+                    StatMiniTile("Media", "$totalPhotosCount", Modifier.weight(1f))
+                    StatMiniTile("DL On", "$unlockedCount", Modifier.weight(1f))
+                    StatMiniTile("Clients", "$totalClientsCount ($onlineClientsCount live)", Modifier.weight(1.25f))
+                    StatMiniTile("Pending", "$pendingActionsCount", Modifier.weight(0.95f))
                 }
             } else {
                 Row(
@@ -315,38 +309,15 @@ fun ProfileDrawerSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = razorpayInput,
-                    onValueChange = { razorpayInput = it },
-                    label = { Text("Razorpay.me Base URL") },
+                    value = whatsappInput,
+                    onValueChange = { whatsappInput = it },
+                    label = { Text("WhatsApp Link") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("settings_razorpay_input")
+                        .testTag("settings_whatsapp_input")
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = priceInput,
-                        onValueChange = { priceInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Price (₹)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(0.8f)
-                            .testTag("settings_price_input")
-                    )
-                    OutlinedTextField(
-                        value = whatsappInput,
-                        onValueChange = { whatsappInput = it },
-                        label = { Text("WhatsApp Link") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1.5f)
-                            .testTag("settings_whatsapp_input")
-                    )
-                }
                 MagneticActionButton(
                     text = "Save Studio Settings",
                     icon = Icons.Rounded.Save,
@@ -355,13 +326,11 @@ fun ProfileDrawerSheet(
                     testTagName = "save_studio_settings_button",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        val parsedPrice = priceInput.toLongOrNull()?.coerceIn(1L, 100000L) ?: 5L
                         onSaveStudioSettings(
                             studioConfig.copy(
                                 studioName = studioNameInput.trim().ifBlank { studioConfig.studioName },
-                                razorpayBaseUrl = razorpayInput.trim().ifBlank { studioConfig.razorpayBaseUrl },
                                 whatsappUrl = whatsappInput.trim().ifBlank { studioConfig.whatsappUrl },
-                                pricePerPhoto = parsedPrice
+                                pricePerPhoto = 0L
                             )
                         )
                     }

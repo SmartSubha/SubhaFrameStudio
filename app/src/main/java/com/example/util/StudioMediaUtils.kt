@@ -1,9 +1,14 @@
 package com.example.util
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.location.Geocoder
@@ -17,7 +22,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
-import com.example.data.StudioConstants
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.example.MainActivity
+import com.example.R
 import com.example.data.VaultPhoto
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -35,8 +44,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -415,13 +422,87 @@ object SoundNotificationEngine {
     }
 }
 
+object StudioSystemNotifier {
+    private const val CHANNEL_ID = "subhaframe_studio_alerts"
+    private const val CHANNEL_NAME = "SubhaFrame Studio Messages & Deliveries"
+
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Real-time announcements, private messages, and lossless delivery alerts from SubhaFrame Studio."
+                    enableVibration(true)
+                }
+                nm.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    fun showStudioNotification(
+        context: Context,
+        title: String,
+        body: String,
+        isUrgent: Boolean = false,
+        notificationId: Int = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
+    ) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+            ensureChannel(context)
+
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val largeIcon = runCatching {
+                BitmapFactory.decodeResource(context.resources, R.drawable.img_subhaframe_logo_circle)
+            }.getOrNull()
+
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(if (isUrgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .setSubText("SMART SUBHA ®")
+
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon)
+            }
+
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
+        } catch (_: SecurityException) {
+        } catch (_: Exception) {
+        }
+    }
+}
+
 object LosslessDownloadManager {
     private val httpClient = OkHttpClient()
 
     suspend fun fetchOriginalBytes(
         context: Context,
         photo: VaultPhoto,
-        loadReassembledBytes: suspend (String, Long) -> ByteArray?
+        loadReassembledBytes: suspend (String, Long, (Float) -> Unit) -> ByteArray?,
+        onProgress: (Float, String) -> Unit = { _, _ -> }
     ): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val source = if (!photo.isVideoAsset() && photo.hasEditedVersion && photo.editedImageSource.isNotBlank()) {
@@ -431,23 +512,47 @@ object LosslessDownloadManager {
             }
             val ext = if (photo.isVideoAsset()) "mp4" else "jpg"
             LocalVaultCache.getCachedMedia(context, "${photo.id}_${source.hashCode()}", ext)?.let { cached ->
+                onProgress(0.80f, "Reading lossless cache...")
                 return@withContext cached.readBytes()
             }
 
+            onProgress(0.08f, "Connecting to studio vault...")
             val bytes = when {
-                source.startsWith("res:") -> {
-                    val resId = StudioConstants.resolveBundledDrawable(source) ?: return@withContext null
-                    context.resources.openRawResource(resId).use { it.readBytes() }
-                }
                 source.startsWith("blob:") -> {
                     val blobId = source.removePrefix("blob:")
                     val chunks = if (source == photo.imageSource) photo.chunkCount.coerceAtLeast(1L) else 1L
-                    loadReassembledBytes(blobId, chunks)
+                    loadReassembledBytes(blobId, chunks) { chunkFraction ->
+                        val mapped = 0.10f + (chunkFraction.coerceIn(0f, 1f) * 0.78f)
+                        val pct = (mapped * 100).toInt()
+                        onProgress(mapped, "Streaming lossless master ($pct%)...")
+                    }
                 }
                 source.startsWith("http://") || source.startsWith("https://") -> {
                     val req = Request.Builder().url(source).build()
                     httpClient.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) resp.body?.bytes() else null
+                        if (!resp.isSuccessful) return@use null
+                        val body = resp.body ?: return@use null
+                        val total = body.contentLength()
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(16_384)
+                        var readTotal = 0L
+                        body.byteStream().use { input ->
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read == -1) break
+                                out.write(buf, 0, read)
+                                readTotal += read
+                                if (total > 0L) {
+                                    val frac = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                    val mapped = 0.10f + frac * 0.78f
+                                    onProgress(mapped, "Downloading ${(mapped * 100).toInt()}%...")
+                                } else {
+                                    val mb = readTotal / (1024.0 * 1024.0)
+                                    onProgress(0.45f, String.format(Locale.US, "Streaming %.1f MB...", mb))
+                                }
+                            }
+                        }
+                        out.toByteArray()
                     }
                 }
                 else -> null
@@ -464,7 +569,7 @@ object LosslessDownloadManager {
     suspend fun resolveCachedVideoFile(
         context: Context,
         photo: VaultPhoto,
-        loadReassembledBytes: suspend (String, Long) -> ByteArray?
+        loadReassembledBytes: suspend (String, Long, (Float) -> Unit) -> ByteArray?
     ): File? = withContext(Dispatchers.IO) {
         val key = "${photo.id}_${photo.imageSource.hashCode()}"
         LocalVaultCache.getCachedMedia(context, key, "mp4")?.let { return@withContext it }
@@ -475,55 +580,82 @@ object LosslessDownloadManager {
     suspend fun downloadSingleOriginal(
         context: Context,
         photo: VaultPhoto,
-        loadReassembledBytes: suspend (String, Long) -> ByteArray?
+        loadReassembledBytes: suspend (String, Long, (Float) -> Unit) -> ByteArray?,
+        onProgress: (Float, String) -> Unit = { _, _ -> }
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val bytes = fetchOriginalBytes(context, photo, loadReassembledBytes)
+            val bytes = fetchOriginalBytes(context, photo, loadReassembledBytes, onProgress)
                 ?: return@withContext Result.failure(IllegalStateException("Original lossless file unavailable"))
             val safeName = photo.title.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(40)
-            val ext = if (photo.isVideoAsset()) "mp4" else "jpg"
-            val mime = if (photo.isVideoAsset()) (photo.mimeType.ifBlank { "video/mp4" }) else "image/jpeg"
+            val isVideo = photo.isVideoAsset()
+            val ext = if (isVideo) "mp4" else "jpg"
+            val mime = if (isVideo) (photo.mimeType.ifBlank { "video/mp4" }) else "image/jpeg"
             val fileName = "SubhaFrame_${safeName}_${System.currentTimeMillis() % 10000}.$ext"
-            saveBytesToDownloads(context, fileName, mime, bytes)
-            Result.success(fileName)
+
+            onProgress(0.92f, if (isVideo) "Saving to Movies/SubhaFrameStudio..." else "Saving to Photos Gallery...")
+            val savedPathLabel = saveMediaToDeviceGallery(
+                context = context,
+                fileName = fileName,
+                mimeType = mime,
+                isVideo = isVideo,
+                bytes = bytes
+            )
+            onProgress(1.0f, "Saved to device!")
+            Result.success(savedPathLabel)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    suspend fun downloadVaultZip(
+    /**
+     * Zero-permission atomic MediaStore write directly into Device Photos Gallery (Pictures/SubhaFrameStudio)
+     * or Videos Gallery (Movies/SubhaFrameStudio) so saved files appear immediately on the user's phone.
+     */
+    fun saveMediaToDeviceGallery(
         context: Context,
-        photos: List<VaultPhoto>,
-        loadReassembledBytes: suspend (String, Long) -> ByteArray?
-    ): Result<Pair<String, Int>> = withContext(Dispatchers.IO) {
-        try {
-            if (photos.isEmpty()) {
-                return@withContext Result.failure(IllegalStateException("No unlocked items available for ZIP"))
+        fileName: String,
+        mimeType: String,
+        isVideo: Boolean,
+        bytes: ByteArray
+    ): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = if (isVideo) {
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            } else {
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             }
-            val zipOutBytes = ByteArrayOutputStream()
-            var count = 0
-            ZipOutputStream(zipOutBytes).use { zos ->
-                photos.forEachIndexed { idx, photo ->
-                    val bytes = fetchOriginalBytes(context, photo, loadReassembledBytes)
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        val safeName = photo.title.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(36)
-                        val ext = if (photo.isVideoAsset()) "mp4" else "jpg"
-                        val entry = ZipEntry("${idx + 1}_${safeName}.$ext")
-                        zos.putNextEntry(entry)
-                        zos.write(bytes)
-                        zos.closeEntry()
-                        count++
-                    }
-                }
+            val relativeFolder = if (isVideo) {
+                "${Environment.DIRECTORY_MOVIES}/SubhaFrameStudio"
+            } else {
+                "${Environment.DIRECTORY_PICTURES}/SubhaFrameStudio"
             }
-            if (count == 0) {
-                return@withContext Result.failure(IllegalStateException("Could not collect lossless media for ZIP"))
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeFolder)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val zipFileName = "SubhaFrame_Vault_${System.currentTimeMillis() % 100000}.zip"
-            saveBytesToDownloads(context, zipFileName, "application/zip", zipOutBytes.toByteArray())
-            Result.success(zipFileName to count)
-        } catch (e: Exception) {
-            Result.failure(e)
+            val resolver = context.contentResolver
+            val uri = resolver.insert(collection, values)
+                ?: throw IllegalStateException("Unable to create device gallery entry")
+            try {
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Unable to open gallery stream")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return "$relativeFolder/$fileName"
+        } else {
+            val dirType = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+            val dir = File(context.getExternalFilesDir(dirType), "SubhaFrameStudio")
+            dir.mkdirs()
+            val outFile = File(dir, fileName)
+            FileOutputStream(outFile).use { it.write(bytes) }
+            return outFile.name
         }
     }
 

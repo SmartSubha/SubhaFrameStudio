@@ -433,3 +433,83 @@ test("Album Submissions, Lossless Video Uploads, and SendGrid Email Logs enforce
   await assertFails(clientADb.collection("email_notifications").doc("mail_1").get());
 });
 
+test("Studio Notifications enforce Admin-only broadcast/targeting and strict client scoping", async () => {
+  const adminDb = adminContext().firestore();
+  const clientADb = clientContext(CLIENT_A_UID, "rahul@example.com").firestore();
+  const clientBDb = clientContext(CLIENT_B_UID, "priya@example.com").firestore();
+  const ts = pastDate(2000);
+
+  // Admin sends broadcast notification to ALL users
+  await assertSucceeds(
+    adminDb.collection("studio_notifications").doc("notif_all_1").set({
+      title: "New Studio Delivery Ready",
+      message: "Your high-resolution photographs have been curated and uploaded.",
+      targetScope: "ALL",
+      targetUids: [],
+      broadcastAll: true,
+      senderName: "SMART SUBHA",
+      senderUid: ADMIN_UID,
+      priority: "NORMAL",
+      createdAt: ts,
+    })
+  );
+
+  // Admin sends private notification strictly to Client A
+  await assertSucceeds(
+    adminDb.collection("studio_notifications").doc("notif_private_a").set({
+      title: "Private Wedding Film Ready",
+      message: "Your 4K lossless highlight film is live in your vault.",
+      targetScope: "SPECIFIC",
+      targetUids: [CLIENT_A_UID],
+      broadcastAll: false,
+      senderName: "SMART SUBHA",
+      senderUid: ADMIN_UID,
+      priority: "URGENT",
+      createdAt: ts,
+    })
+  );
+
+  // Both clients can read broadcast notification via scoped query
+  await assertSucceeds(
+    clientADb.collection("studio_notifications").where("broadcastAll", "==", true).get()
+  );
+  await assertSucceeds(
+    clientBDb.collection("studio_notifications").where("broadcastAll", "==", true).get()
+  );
+
+  // Client A can read their targeted notification; Client B is strictly blocked
+  await assertSucceeds(
+    clientADb.collection("studio_notifications").where("targetUids", "array-contains", CLIENT_A_UID).get()
+  );
+  await assertSucceeds(
+    clientADb.collection("studio_notifications").doc("notif_private_a").get()
+  );
+  await assertFails(
+    clientBDb.collection("studio_notifications").doc("notif_private_a").get()
+  );
+
+  // Clients cannot send, update, or delete notifications
+  await assertFails(
+    clientADb.collection("studio_notifications").doc("notif_client_hack").set({
+      title: "Fake Broadcast",
+      message: "Should be blocked",
+      targetScope: "ALL",
+      targetUids: [],
+      broadcastAll: true,
+      senderName: "Rahul",
+      senderUid: CLIENT_A_UID,
+      priority: "URGENT",
+      createdAt: ts,
+    })
+  );
+  await assertFails(
+    clientADb.collection("studio_notifications").doc("notif_all_1").delete()
+  );
+
+  // Admin can delete notification
+  await assertSucceeds(
+    adminDb.collection("studio_notifications").doc("notif_all_1").delete()
+  );
+});
+
+

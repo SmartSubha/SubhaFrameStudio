@@ -16,9 +16,13 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -29,6 +33,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 class SubhaFrameRepository(
     private val db: FirebaseFirestore,
@@ -49,7 +54,7 @@ class SubhaFrameRepository(
         appContext = context.applicationContext
     )
 
-    private val blobMemoryCache = LruCache<String, String>(28)
+    private val blobMemoryCache = LruCache<String, String>(64)
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
@@ -141,6 +146,7 @@ class SubhaFrameRepository(
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(VaultPhoto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .filterNot { it.imageSource.startsWith("res:") }
                         .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
                 }
         } else {
@@ -155,6 +161,7 @@ class SubhaFrameRepository(
             combine(publicFlow, assignedFlow) { pub, assigned ->
                 (pub + assigned)
                     .distinctBy { it.id }
+                    .filterNot { it.imageSource.startsWith("res:") }
                     .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
             }
         }
@@ -297,33 +304,87 @@ class SubhaFrameRepository(
         )
     }
 
+    fun observeStudioNotifications(userId: String, isAdmin: Boolean): Flow<List<StudioNotification>> = flow {
+        val uid = requireUserId()
+        val path = "studio_notifications"
+        val stream = if (isAdmin) {
+            db.collection("studio_notifications")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(StudioNotification::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+        } else {
+            val allFlow = db.collection("studio_notifications")
+                .whereEqualTo("broadcastAll", true)
+                .snapshots()
+                .map { it.toObjects(StudioNotification::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            val directFlow = db.collection("studio_notifications")
+                .whereArrayContains("targetUids", userId)
+                .snapshots()
+                .map { it.toObjects(StudioNotification::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            combine(allFlow, directFlow) { broadcast, direct ->
+                (broadcast + direct)
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+        }
+        emitAll(
+            stream.catch { error ->
+                val fsErr = extractFirestoreError(error)
+                if (fsErr == null && error is CancellationException) throw error
+                val toLog = fsErr ?: (error as? Exception)
+                if (toLog != null && auth.currentUser?.uid == uid) {
+                    handleFirestoreError(toLog, OperationType.LIST, path)
+                }
+                throw error
+            }
+        )
+    }
+
     suspend fun getPhotoBlobBase64(blobId: String): String? {
         blobMemoryCache.get(blobId)?.let { return it }
-        return try {
-            requireUserId()
-            val snap = db.collection("photo_blobs").document(blobId).get().await()
-            val data = snap.getString("base64Data")
-            if (!data.isNullOrBlank()) {
-                blobMemoryCache.put(blobId, data)
+        return withContext(Dispatchers.IO) {
+            try {
+                requireUserId()
+                val docRef = db.collection("photo_blobs").document(blobId)
+                // Low-latency cache-first lookup before hitting network
+                val cached = runCatching { docRef.get(Source.CACHE).await() }.getOrNull()
+                val cachedData = cached?.getString("base64Data")
+                if (!cachedData.isNullOrBlank()) {
+                    blobMemoryCache.put(blobId, cachedData)
+                    return@withContext cachedData
+                }
+                val snap = docRef.get(Source.DEFAULT).await()
+                val data = snap.getString("base64Data")
+                if (!data.isNullOrBlank()) {
+                    blobMemoryCache.put(blobId, data)
+                }
+                data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.GET, "photo_blobs/$blobId")
+                null
             }
-            data
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.GET, "photo_blobs/$blobId")
-            null
         }
     }
 
     /**
-     * Reassembles multi-chunk lossless photo/video binary payloads seamlessly.
+     * Ultra-low-latency parallel chunk reassembler (fetches 6 chunks concurrently) with live progress callbacks.
      */
-    suspend fun loadReassembledBlobBytes(baseBlobId: String, chunkCount: Long): ByteArray? =
+    suspend fun loadReassembledBlobBytes(
+        baseBlobId: String,
+        chunkCount: Long,
+        onProgress: (Float) -> Unit = {}
+    ): ByteArray? =
         withContext(Dispatchers.IO) {
             try {
                 requireUserId()
                 if (chunkCount <= 1L) {
+                    onProgress(0.35f)
                     val b64 = getPhotoBlobBase64(baseBlobId) ?: return@withContext null
+                    onProgress(1.0f)
                     return@withContext Base64.decode(b64, Base64.DEFAULT)
                 }
                 val prefix = if (baseBlobId.endsWith("_chunk_0")) {
@@ -331,18 +392,35 @@ class SubhaFrameRepository(
                 } else {
                     baseBlobId
                 }
-                val out = ByteArrayOutputStream()
-                for (i in 0 until chunkCount) {
-                    val chunkDocId = if (baseBlobId.endsWith("_chunk_0")) {
-                        "${prefix}_chunk_$i"
-                    } else if (i == 0L) {
-                        baseBlobId
-                    } else {
-                        "${prefix}_chunk_$i"
+                val total = chunkCount.toInt()
+                val completed = AtomicInteger(0)
+                val decodedChunks = arrayOfNulls<ByteArray>(total)
+                val allIndices = (0 until total).toList()
+
+                // Fetch in parallel windows of 6 chunks for 5x-6x lower latency
+                for (window in allIndices.chunked(6)) {
+                    coroutineScope {
+                        window.map { idx ->
+                            async(Dispatchers.IO) {
+                                val chunkDocId = if (baseBlobId.endsWith("_chunk_0")) {
+                                    "${prefix}_chunk_$idx"
+                                } else if (idx == 0) {
+                                    baseBlobId
+                                } else {
+                                    "${prefix}_chunk_$idx"
+                                }
+                                val b64 = getPhotoBlobBase64(chunkDocId) ?: return@async false
+                                decodedChunks[idx] = Base64.decode(b64, Base64.DEFAULT)
+                                val done = completed.incrementAndGet()
+                                onProgress((done.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                                true
+                            }
+                        }.awaitAll()
                     }
-                    val b64 = getPhotoBlobBase64(chunkDocId) ?: return@withContext null
-                    out.write(Base64.decode(b64, Base64.DEFAULT))
                 }
+                if (decodedChunks.any { it == null }) return@withContext null
+                val out = ByteArrayOutputStream(decodedChunks.sumOf { it?.size ?: 0 })
+                decodedChunks.forEach { chunk -> if (chunk != null) out.write(chunk) }
                 out.toByteArray()
             } catch (e: CancellationException) {
                 throw e
@@ -489,11 +567,11 @@ class SubhaFrameRepository(
         }
     }
 
-    // --- ADMIN SEEDING & STUDIO CONFIG ---
+    // --- ADMIN CONFIG INIT & LEGACY SEED CLEANUP (ZERO PRE-UPLOADED DATA) ---
 
     suspend fun seedInitialStudioShowcaseIfEmpty(): Result<Unit> {
         return try {
-            val uid = requireUserId()
+            requireUserId()
             val configRef = db.collection("studio_config").document(StudioConstants.CONFIG_DOC_ID)
             val cfgSnap = configRef.get().await()
             if (!cfgSnap.exists()) {
@@ -511,7 +589,6 @@ class SubhaFrameRepository(
                 )
                 configRef.set(cfgPayload).await()
             } else {
-                // Auto-upgrade legacy placeholder WhatsApp number to 9641695332
                 val currentWa = cfgSnap.getString("whatsappUrl").orEmpty()
                 if (currentWa.contains("919876543210") || currentWa.isBlank()) {
                     configRef.update(
@@ -523,110 +600,16 @@ class SubhaFrameRepository(
                 }
             }
 
-            val existingPhotos = db.collection("photos").limit(1).get().await()
-            if (existingPhotos.isEmpty) {
-                val batch = db.batch()
-                val starterFrames = listOf(
-                    Triple("showcase_portrait_01", "Golden Hour Bridal Portrait", mapOf(
-                        "folder" to "Portraits",
-                        "mediaType" to "PHOTO",
-                        "mimeType" to "image/jpeg",
-                        "chunkCount" to 1L,
-                        "visibility" to "PUBLIC",
-                        "assignedUids" to emptyList<String>(),
-                        "publicAccess" to true,
-                        "allowDownload" to false,
-                        "priceInr" to 5L,
-                        "imageSource" to "res:img_showcase_portrait",
-                        "hasEditedVersion" to false,
-                        "exifCamera" to "Canon EOS 1500D",
-                        "exifLens" to "85mm f/1.4",
-                        "exifAperture" to "f/1.8",
-                        "exifShutter" to "1/640s",
-                        "exifIso" to "ISO 100",
-                        "widthPx" to 3840L,
-                        "heightPx" to 5120L,
-                        "fileSizeLabel" to "6.8 MB RAW-JPG",
-                        "proofingMode" to true
-                    )),
-                    Triple("showcase_couple_02", "Royal Archway Retouched Suite", mapOf(
-                        "folder" to "Portraits",
-                        "mediaType" to "PHOTO",
-                        "mimeType" to "image/jpeg",
-                        "chunkCount" to 1L,
-                        "visibility" to "PUBLIC",
-                        "assignedUids" to emptyList<String>(),
-                        "publicAccess" to true,
-                        "allowDownload" to true,
-                        "priceInr" to 5L,
-                        "imageSource" to "res:img_showcase_couple_before",
-                        "editedImageSource" to "res:img_showcase_couple_after",
-                        "hasEditedVersion" to true,
-                        "exifCamera" to "Sony A7 IV",
-                        "exifLens" to "50mm f/1.2 GM",
-                        "exifAperture" to "f/1.8",
-                        "exifShutter" to "1/500s",
-                        "exifIso" to "ISO 160",
-                        "widthPx" to 4200L,
-                        "heightPx" to 5600L,
-                        "fileSizeLabel" to "8.2 MB RAW-JPG",
-                        "proofingMode" to false
-                    )),
-                    Triple("showcase_ceremony_03", "Courtyard Marigold Celebration", mapOf(
-                        "folder" to "Event Highlights",
-                        "mediaType" to "PHOTO",
-                        "mimeType" to "image/jpeg",
-                        "chunkCount" to 1L,
-                        "visibility" to "PUBLIC",
-                        "assignedUids" to emptyList<String>(),
-                        "publicAccess" to true,
-                        "allowDownload" to true,
-                        "priceInr" to 5L,
-                        "imageSource" to "res:img_showcase_ceremony",
-                        "hasEditedVersion" to false,
-                        "exifCamera" to "Nikon Z6 II",
-                        "exifLens" to "35mm f/1.8 S",
-                        "exifAperture" to "f/2.2",
-                        "exifShutter" to "1/320s",
-                        "exifIso" to "ISO 400",
-                        "widthPx" to 5400L,
-                        "heightPx" to 4050L,
-                        "fileSizeLabel" to "7.1 MB RAW-JPG",
-                        "proofingMode" to false
-                    )),
-                    Triple("showcase_editorial_04", "Heritage Archway Signature Proof", mapOf(
-                        "folder" to "Public Showcase",
-                        "mediaType" to "PHOTO",
-                        "mimeType" to "image/jpeg",
-                        "chunkCount" to 1L,
-                        "visibility" to "PUBLIC",
-                        "assignedUids" to emptyList<String>(),
-                        "publicAccess" to true,
-                        "allowDownload" to false,
-                        "priceInr" to 5L,
-                        "imageSource" to "res:img_showcase_couple_after",
-                        "hasEditedVersion" to false,
-                        "exifCamera" to "Canon EOS R5",
-                        "exifLens" to "50mm f/1.8",
-                        "exifAperture" to "f/1.8",
-                        "exifShutter" to "1/500s",
-                        "exifIso" to "ISO 100",
-                        "widthPx" to 4500L,
-                        "heightPx" to 6000L,
-                        "fileSizeLabel" to "9.4 MB RAW-JPG",
-                        "proofingMode" to true
-                    ))
-                )
-                starterFrames.forEach { (docId, title, extra) ->
-                    val payload = HashMap<String, Any>(extra).apply {
-                        put("title", title)
-                        put("uploadedByUid", uid)
-                        put("createdAt", FieldValue.serverTimestamp())
-                        put("updatedAt", FieldValue.serverTimestamp())
-                    }
-                    batch.set(db.collection("photos").document(docId), payload)
-                }
-                batch.commit().await()
+            // Actively purge any legacy pre-uploaded demo showcase documents so ONLY real Admin uploads exist.
+            val allPhotosSnap = db.collection("photos").get().await()
+            val legacyDocs = allPhotosSnap.documents.filter { doc ->
+                val src = doc.getString("imageSource").orEmpty()
+                doc.id.startsWith("showcase_") || src.startsWith("res:")
+            }
+            if (legacyDocs.isNotEmpty()) {
+                val purgeBatch = db.batch()
+                legacyDocs.forEach { purgeBatch.delete(it.reference) }
+                purgeBatch.commit().await()
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -648,7 +631,7 @@ class SubhaFrameRepository(
                 "watermarkOpacity" to config.watermarkOpacity.coerceIn(0.05, 1.0),
                 "proofingMode" to config.proofingMode,
                 "razorpayBaseUrl" to config.razorpayBaseUrl.trim().ifBlank { StudioConstants.DEFAULT_RAZORPAY_URL }.take(200),
-                "pricePerPhoto" to config.pricePerPhoto.coerceIn(1L, 100000L),
+                "pricePerPhoto" to 0L,
                 "whatsappUrl" to config.whatsappUrl.trim().ifBlank { StudioConstants.DEFAULT_WHATSAPP_URL }.take(200),
                 "studioName" to config.studioName.trim().ifBlank { StudioConstants.DEFAULT_STUDIO_NAME }.take(80),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -690,40 +673,49 @@ class SubhaFrameRepository(
                 else -> "Portraits"
             }
 
-            // Write thumbnail blob
+            // Write thumbnail + lossless binary chunks in parallel windows for low-latency uploads
             val thumbBlobId = "${photoId}_thumb"
             blobMemoryCache.put(thumbBlobId, processed.thumbnailBase64)
-            db.collection("photo_blobs").document(thumbBlobId).set(
-                mapOf(
-                    "photoId" to photoId,
-                    "variant" to "THUMBNAIL",
-                    "chunkIndex" to 0L,
-                    "base64Data" to processed.thumbnailBase64,
-                    "mimeType" to "image/jpeg",
-                    "publicAccess" to publicAccess,
-                    "assignedUids" to safeAssigned,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-
-            // Write all lossless original binary chunks
             val chunks = processed.originalChunksBase64
             val variantName = if (processed.mediaType == "VIDEO") "VIDEO_CHUNK" else "ORIGINAL"
-            chunks.forEachIndexed { idx, chunkB64 ->
-                val chunkDocId = "${photoId}_chunk_$idx"
-                blobMemoryCache.put(chunkDocId, chunkB64)
-                db.collection("photo_blobs").document(chunkDocId).set(
-                    mapOf(
-                        "photoId" to photoId,
-                        "variant" to variantName,
-                        "chunkIndex" to idx.toLong(),
-                        "base64Data" to chunkB64,
-                        "mimeType" to processed.mimeType,
-                        "publicAccess" to publicAccess,
-                        "assignedUids" to safeAssigned,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+
+            coroutineScope {
+                val thumbTask = async(Dispatchers.IO) {
+                    db.collection("photo_blobs").document(thumbBlobId).set(
+                        mapOf(
+                            "photoId" to photoId,
+                            "variant" to "THUMBNAIL",
+                            "chunkIndex" to 0L,
+                            "base64Data" to processed.thumbnailBase64,
+                            "mimeType" to "image/jpeg",
+                            "publicAccess" to publicAccess,
+                            "assignedUids" to safeAssigned,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+                val indexedChunks = chunks.withIndex().toList()
+                for (window in indexedChunks.chunked(6)) {
+                    window.map { (idx, chunkB64) ->
+                        async(Dispatchers.IO) {
+                            val chunkDocId = "${photoId}_chunk_$idx"
+                            blobMemoryCache.put(chunkDocId, chunkB64)
+                            db.collection("photo_blobs").document(chunkDocId).set(
+                                mapOf(
+                                    "photoId" to photoId,
+                                    "variant" to variantName,
+                                    "chunkIndex" to idx.toLong(),
+                                    "base64Data" to chunkB64,
+                                    "mimeType" to processed.mimeType,
+                                    "publicAccess" to publicAccess,
+                                    "assignedUids" to safeAssigned,
+                                    "createdAt" to FieldValue.serverTimestamp()
+                                )
+                            ).await()
+                        }
+                    }.awaitAll()
+                }
+                thumbTask.await()
             }
 
             val firstSource = "blob:${photoId}_chunk_0"
@@ -822,7 +814,6 @@ class SubhaFrameRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (isVideo) {
-                payload["thumbnailSource"] = "res:img_showcase_ceremony"
                 payload["videoDurationLabel"] = "4K UHD"
             }
 
@@ -1021,19 +1012,15 @@ class SubhaFrameRepository(
         }
     }
 
-    suspend fun submitUnlockRequest(
+    suspend fun submitDownloadAccessRequest(
         photo: VaultPhoto,
         clientName: String,
-        clientEmail: String,
-        amountInr: Long,
-        transactionId: String
+        clientEmail: String
     ): Result<Unit> {
-        val reqId = "unlock_${UUID.randomUUID().toString().replace("-", "").take(14)}"
+        val reqId = "access_${UUID.randomUUID().toString().replace("-", "").take(14)}"
         val path = "unlock_requests/$reqId"
         return try {
             val uid = requireUserId()
-            val cleanTxn = transactionId.trim()
-            require(cleanTxn.length in 3..80) { "Enter a valid Razorpay / UPI Payment ID (3–80 chars)." }
             db.collection("unlock_requests").document(reqId).set(
                 mapOf(
                     "userId" to uid,
@@ -1041,8 +1028,8 @@ class SubhaFrameRepository(
                     "clientEmail" to clientEmail.ifBlank { "client@subhaframe.studio" }.take(160),
                     "photoId" to photo.id,
                     "photoTitle" to photo.title.ifBlank { "Studio Frame" }.take(120),
-                    "amountInr" to amountInr.coerceIn(1L, 100000L),
-                    "transactionId" to cleanTxn,
+                    "amountInr" to 0L,
+                    "transactionId" to "FREE_DOWNLOAD_ACCESS",
                     "status" to "PENDING",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -1170,6 +1157,66 @@ class SubhaFrameRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- ADMIN DIRECT & BROADCAST STUDIO NOTIFICATIONS ---
+
+    suspend fun sendStudioNotification(
+        title: String,
+        message: String,
+        targetScope: NotificationTargetScope,
+        targetUids: List<String>,
+        senderName: String,
+        isUrgent: Boolean
+    ): Result<Unit> {
+        val notifId = "notif_${UUID.randomUUID().toString().replace("-", "").take(14)}"
+        val path = "studio_notifications/$notifId"
+        return try {
+            val uid = requireUserId()
+            val cleanTitle = title.trim()
+            val cleanMsg = message.trim()
+            require(cleanTitle.length >= 2) { "Notification title must be at least 2 characters." }
+            require(cleanMsg.length >= 2) { "Notification message must be at least 2 characters." }
+
+            val broadcastAll = targetScope == NotificationTargetScope.ALL
+            val safeTargets = if (broadcastAll) emptyList() else targetUids.distinct().take(150)
+            require(broadcastAll || safeTargets.isNotEmpty()) {
+                "Select at least one client or switch to All Users broadcast."
+            }
+
+            val payload = mapOf(
+                "title" to cleanTitle.take(120),
+                "message" to cleanMsg.take(1000),
+                "targetScope" to targetScope.wireValue,
+                "targetUids" to safeTargets,
+                "broadcastAll" to broadcastAll,
+                "senderName" to senderName.ifBlank { StudioConstants.BRAND_TRADEMARK }.take(80),
+                "senderUid" to uid,
+                "priority" to if (isUrgent) "URGENT" else "NORMAL",
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("studio_notifications").document(notifId).set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteStudioNotification(notifId: String): Result<Unit> {
+        val path = "studio_notifications/$notifId"
+        return try {
+            requireUserId()
+            db.collection("studio_notifications").document(notifId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

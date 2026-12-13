@@ -46,14 +46,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +85,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -94,111 +106,197 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.DownloadProgressState
 import com.example.data.StudioConfig
 import com.example.data.StudioConstants
+import com.example.data.StudioNotification
 import com.example.data.StudioToastEvent
-import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.CinzelHeritageFamily
+import com.example.ui.theme.DiyaGold
 import com.example.ui.theme.LocalStudioColors
 import com.example.ui.theme.PlayfairDisplayFamily
 import com.example.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Floating 3D Glass Card with smooth perspective tilt (rotationX / rotationY),
- * soft ambient glow border, and elevated depth shadow.
+ * Clean, breathable Devipaksha Sharodiya canvas with subtle ambient warmth —
+ * zero wireframe clutter so photos and UI controls stand out with museum-grade clarity.
+ */
+@Composable
+fun StudioLuxuryBackdrop(
+    modifier: Modifier = Modifier,
+    showMandala: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val studioColors = LocalStudioColors.current
+    val bg = MaterialTheme.colorScheme.background
+    val gold = studioColors.goldAccent
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bg)
+            .drawBehind {
+                val topGlowCenter = Offset(size.width * 0.5f, 0f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            gold.copy(alpha = if (studioColors.isDark) 0.10f else 0.08f),
+                            Color.Transparent
+                        ),
+                        center = topGlowCenter,
+                        radius = size.minDimension * 0.85f
+                    ),
+                    radius = size.minDimension * 0.85f,
+                    center = topGlowCenter
+                )
+            },
+        content = content
+    )
+}
+
+/**
+ * Reusable subtle Alpona Lotus Mandala canvas overlay for curved Royal Maroon Sharodiya banners.
+ */
+@Composable
+fun SharodiyaLotusWatermarkCanvas(
+    tint: Color = DiyaGold,
+    alpha: Float = 0.14f,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val c = Offset(size.width * 0.88f, size.height * 0.48f)
+        val r = size.minDimension * 0.95f
+        val lineColor = tint.copy(alpha = alpha)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f)
+        drawCircle(color = lineColor, radius = r, center = c, style = stroke)
+        drawCircle(color = lineColor, radius = r * 0.65f, center = c, style = stroke)
+        drawCircle(color = lineColor, radius = r * 0.30f, center = c, style = stroke)
+        val petals = 12
+        for (i in 0 until petals) {
+            val a = i * (2.0 * PI / petals)
+            val tip = Offset(c.x + (r * cos(a)).toFloat(), c.y + (r * sin(a)).toFloat())
+            val l = Offset(c.x + (r * 0.58f * cos(a - 0.19)).toFloat(), c.y + (r * 0.58f * sin(a - 0.19)).toFloat())
+            val rt = Offset(c.x + (r * 0.58f * cos(a + 0.19)).toFloat(), c.y + (r * 0.58f * sin(a + 0.19)).toFloat())
+            val p = androidx.compose.ui.graphics.Path().apply {
+                moveTo(c.x, c.y)
+                lineTo(l.x, l.y)
+                lineTo(tip.x, tip.y)
+                lineTo(rt.x, rt.y)
+                close()
+            }
+            drawPath(p, color = lineColor, style = stroke)
+        }
+    }
+}
+
+/**
+ * Editorial Sharodiya ornamental hairline divider (─── ◆ ✦ ◆ ───).
+ */
+@Composable
+fun SharodiyaAlponaDivider(
+    modifier: Modifier = Modifier,
+    accentColor: Color = LocalStudioColors.current.goldAccent
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, accentColor.copy(alpha = 0.55f))
+                    )
+                )
+        )
+        Text(
+            text = "  ◆ ✦ ◆  ",
+            fontFamily = CinzelHeritageFamily,
+            fontSize = 10.sp,
+            color = accentColor,
+            fontWeight = FontWeight.Bold
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(accentColor.copy(alpha = 0.55f), Color.Transparent)
+                    )
+                )
+        )
+    }
+}
+
+/**
+ * Crisp Editorial Studio Card with refined hairline border, clean elevation,
+ * and subtle tactile press response (zero heavy muddy shadows).
  */
 @Composable
 fun FloatingGlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
-    enableTilt: Boolean = true,
+    enableTilt: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val studioColors = LocalStudioColors.current
-    var cardSize by remember { mutableStateOf(IntSize.Zero) }
-    var targetRotX by remember { mutableFloatStateOf(0f) }
-    var targetRotY by remember { mutableFloatStateOf(0f) }
     var isPressed by remember { mutableStateOf(false) }
 
-    val rotX by animateFloatAsState(
-        targetValue = targetRotX,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "card_rot_x"
-    )
-    val rotY by animateFloatAsState(
-        targetValue = targetRotY,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "card_rot_y"
-    )
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.985f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
         label = "card_scale"
     )
 
     val shape = RoundedCornerShape(cornerRadius)
-    val borderBrush = Brush.linearGradient(
-        colors = if (isPressed) {
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                studioColors.goldAccent.copy(alpha = 0.45f)
-            )
-        } else {
-            listOf(
-                studioColors.glassBorder,
-                studioColors.glassBorder.copy(alpha = 0.6f)
-            )
-        }
-    )
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val borderColor = if (isPressed) {
+        studioColors.goldAccent.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
 
-    Box(
+    Surface(
+        shape = shape,
+        color = surfaceColor,
+        shadowElevation = if (studioColors.isDark) 2.dp else 3.dp,
+        tonalElevation = if (studioColors.isDark) 2.dp else 0.dp,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
-            .onSizeChanged { cardSize = it }
             .graphicsLayer {
-                rotationX = rotX
-                rotationY = rotY
                 scaleX = scale
                 scaleY = scale
-                cameraDistance = 16f * density
             }
-            .shadow(
-                elevation = if (isPressed) 14.dp else 8.dp,
-                shape = shape,
-                ambientColor = studioColors.ambientGlow,
-                spotColor = studioColors.ambientGlow
-            )
-            .clip(shape)
-            .background(studioColors.glassSurface)
-            .border(BorderStroke(1.dp, borderBrush), shape)
             .then(
-                if (enableTilt && onClick != null) {
-                    Modifier.pointerInput(Unit) {
+                if (onClick != null) {
+                    Modifier.pointerInput(onClick) {
                         detectTapGestures(
-                            onPress = { offset ->
+                            onPress = {
                                 isPressed = true
-                                if (cardSize.width > 0 && cardSize.height > 0) {
-                                    val nx = (offset.x / cardSize.width) * 2f - 1f
-                                    val ny = (offset.y / cardSize.height) * 2f - 1f
-                                    targetRotY = (nx * 4.5f).coerceIn(-5f, 5f)
-                                    targetRotX = (-ny * 4.5f).coerceIn(-5f, 5f)
-                                }
                                 tryAwaitRelease()
                                 isPressed = false
-                                targetRotX = 0f
-                                targetRotY = 0f
                             },
                             onTap = { onClick() }
                         )
                     }
-                } else if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
                 } else Modifier
-            ),
-        content = content
-    )
+            )
+    ) {
+        Box(content = content)
+    }
 }
 
 /**
@@ -350,9 +448,9 @@ fun CircularStudioLogo(
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .shadow(elevation = 6.dp, shape = CircleShape, ambientColor = ChampagneGold, spotColor = ChampagneGold)
+            .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = DiyaGold, spotColor = DiyaGold)
             .clip(CircleShape)
-            .border(1.5.dp, ChampagneGold.copy(alpha = 0.85f), CircleShape)
+            .border(1.8.dp, DiyaGold.copy(alpha = 0.92f), CircleShape)
     )
 }
 
@@ -362,13 +460,13 @@ fun SubhaFrameBrandMark(
     compact: Boolean = false,
     forceLightInk: Boolean = false
 ) {
-    val inkColor = if (forceLightInk) Color(0xFFF7F6F2) else MaterialTheme.colorScheme.onSurface
-    val subColor = if (forceLightInk) ChampagneGold else MaterialTheme.colorScheme.primary
+    val inkColor = if (forceLightInk) Color(0xFFFFF8EC) else MaterialTheme.colorScheme.onSurface
+    val subColor = if (forceLightInk) DiyaGold else MaterialTheme.colorScheme.primary
 
     if (compact) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = modifier
         ) {
             CircularStudioLogo(size = 38.dp)
@@ -377,15 +475,15 @@ fun SubhaFrameBrandMark(
                     text = "SubhaFrame Studio",
                     fontFamily = PlayfairDisplayFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 17.sp,
                     color = inkColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = StudioConstants.BRAND_TRADEMARK,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = CinzelHeritageFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 9.sp,
                     letterSpacing = 1.4.sp,
@@ -400,14 +498,14 @@ fun SubhaFrameBrandMark(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = modifier
         ) {
-            CircularStudioLogo(size = 122.dp)
+            CircularStudioLogo(size = 104.dp)
             Text(
                 text = StudioConstants.BRAND_TRADEMARK,
-                fontFamily = PlusJakartaSansFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
-                letterSpacing = 2.8.sp,
-                color = ChampagneGold,
+                fontFamily = CinzelHeritageFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                letterSpacing = 2.6.sp,
+                color = DiyaGold,
                 textAlign = TextAlign.Center
             )
         }
@@ -415,7 +513,42 @@ fun SubhaFrameBrandMark(
 }
 
 /**
- * Loads bundled res:, Firestore blob:, data:image base64, or https:// images seamlessly.
+ * Memory-bounded decoded ImageBitmap LRU Cache for 0ms instant photo display during scrolling & lightbox opens.
+ */
+private object StudioDecodedBitmapCache {
+    private val maxKb = ((Runtime.getRuntime().maxMemory() / 1024L) / 8L).toInt().coerceIn(8 * 1024, 48 * 1024)
+    private val cache = object : android.util.LruCache<String, ImageBitmap>(maxKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            return ((value.width * value.height * 4) / 1024).coerceAtLeast(1)
+        }
+    }
+
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, bitmap: ImageBitmap) {
+        cache.put(key, bitmap)
+    }
+
+    fun decodeSampled(bytes: ByteArray, maxDimension: Int = 1280): ImageBitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while ((bounds.outWidth / sample) > maxDimension || (bounds.outHeight / sample) > maxDimension) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+/**
+ * Ultra-low-latency photo renderer backed by in-memory ImageBitmap LRU cache + Coil HTTP cache.
  */
 @Composable
 fun StudioAsyncPhoto(
@@ -426,36 +559,50 @@ fun StudioAsyncPhoto(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     val bundledRes = remember(imageSource) { StudioConstants.resolveBundledDrawable(imageSource) }
-    var decodedBitmap by remember(imageSource) { mutableStateOf<Bitmap?>(null) }
+    var decodedImage by remember(imageSource) { mutableStateOf(StudioDecodedBitmapCache.get(imageSource)) }
     var isLoadingBlob by remember(imageSource) { mutableStateOf(false) }
 
     LaunchedEffect(imageSource) {
-        decodedBitmap = null
+        val cached = StudioDecodedBitmapCache.get(imageSource)
+        if (cached != null) {
+            decodedImage = cached
+            isLoadingBlob = false
+            return@LaunchedEffect
+        }
+        decodedImage = null
         if (imageSource.startsWith("blob:")) {
             isLoadingBlob = true
             val blobId = imageSource.removePrefix("blob:")
             val b64 = loadBlobBase64(blobId)
-            decodedBitmap = withContext(Dispatchers.Default) {
-                try {
-                    if (!b64.isNullOrBlank()) {
+            val img = withContext(Dispatchers.Default) {
+                if (!b64.isNullOrBlank()) {
+                    try {
                         val bytes = Base64.decode(b64, Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } else null
-                } catch (_: Exception) {
-                    null
-                }
+                        StudioDecodedBitmapCache.decodeSampled(bytes)
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+            }
+            if (img != null) {
+                StudioDecodedBitmapCache.put(imageSource, img)
+                decodedImage = img
             }
             isLoadingBlob = false
         } else if (imageSource.startsWith("data:image")) {
             isLoadingBlob = true
             val pureB64 = imageSource.substringAfter("base64,", "")
-            decodedBitmap = withContext(Dispatchers.Default) {
+            val img = withContext(Dispatchers.Default) {
                 try {
                     val bytes = Base64.decode(pureB64, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    StudioDecodedBitmapCache.decodeSampled(bytes)
                 } catch (_: Exception) {
                     null
                 }
+            }
+            if (img != null) {
+                StudioDecodedBitmapCache.put(imageSource, img)
+                decodedImage = img
             }
             isLoadingBlob = false
         }
@@ -470,9 +617,9 @@ fun StudioAsyncPhoto(
                 modifier = modifier
             )
         }
-        decodedBitmap != null -> {
+        decodedImage != null -> {
             Image(
-                bitmap = decodedBitmap!!.asImageBitmap(),
+                bitmap = decodedImage!!,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = modifier
@@ -493,7 +640,7 @@ fun StudioAsyncPhoto(
             ) {
                 if (isLoadingBlob) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -715,7 +862,7 @@ fun AntiScreenshotShieldOverlay(visible: Boolean) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xF2080B10)),
+                .background(Color(0xF51A070B)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -726,11 +873,11 @@ fun AntiScreenshotShieldOverlay(visible: Boolean) {
                 CircularStudioLogo(size = 86.dp)
                 Text(
                     text = StudioConstants.BRAND_TRADEMARK,
-                    fontFamily = PlusJakartaSansFamily,
+                    fontFamily = CinzelHeritageFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
                     letterSpacing = 2.4.sp,
-                    color = ChampagneGold
+                    color = DiyaGold
                 )
                 Text(
                     text = "Protected Content • SubhaFrame Studio",
@@ -809,6 +956,224 @@ fun AnimatedGlassToastHost(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Real-Time Download Progress Floating Glass Pill showing live streaming % & direct device Gallery save.
+ */
+@Composable
+fun LiveDownloadProgressPill(
+    state: DownloadProgressState?,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = state != null,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        modifier = modifier
+    ) {
+        if (state != null) {
+            val studioColors = LocalStudioColors.current
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = studioColors.glassSurface,
+                border = BorderStroke(1.dp, studioColors.goldAccent.copy(alpha = 0.55f)),
+                shadowElevation = 14.dp,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .testTag("live_download_progress_pill")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            tint = studioColors.goldAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = state.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${(state.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = studioColors.goldAccent
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { state.progress.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = studioColors.goldAccent,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Text(
+                        text = state.statusLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Luxury Studio Notification Inbox showing all real-time Admin broadcasts & private client messages.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotificationInboxSheet(
+    notifications: List<StudioNotification>,
+    onDismiss: () -> Unit
+) {
+    val studioColors = LocalStudioColors.current
+    val dateFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularStudioLogo(size = 38.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Studio Inbox & Alerts",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Direct announcements & messages from ${StudioConstants.BRAND_TRADEMARK}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("close_notifications_sheet")
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close studio inbox")
+                }
+            }
+
+            if (notifications.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = null,
+                            tint = studioColors.goldAccent,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(
+                            text = "No Studio Messages Yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "When Admin sends a live announcement, private delivery update, or custom message, it appears here immediately.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(notifications, key = { it.id }) { notif ->
+                        val isUrgent = notif.priority.equals("URGENT", ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isUrgent) {
+                                studioColors.goldAccent.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isUrgent) studioColors.goldAccent else studioColors.glassBorder
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = if (isUrgent) Icons.Rounded.PriorityHigh else Icons.Rounded.Campaign,
+                                        contentDescription = null,
+                                        tint = if (isUrgent) studioColors.goldAccent else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (notif.broadcastAll) "STUDIO BROADCAST" else "PRIVATE MESSAGE",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isUrgent) studioColors.goldAccent else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    notif.createdAt?.toDate()?.let { d ->
+                                        Text(
+                                            text = dateFmt.format(d),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = notif.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = notif.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "— ${notif.senderName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = studioColors.goldAccent
+                                )
+                            }
+                        }
                     }
                 }
             }

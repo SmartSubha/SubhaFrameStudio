@@ -1,12 +1,17 @@
 package com.example
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -55,6 +63,8 @@ import com.example.data.SubhaFrameRepository
 import com.example.data.VaultPhoto
 import com.example.ui.components.AnimatedGlassToastHost
 import com.example.ui.components.AntiScreenshotShieldOverlay
+import com.example.ui.components.LiveDownloadProgressPill
+import com.example.ui.components.NotificationInboxSheet
 import com.example.ui.screens.ActiveLoginGpsGateScreen
 import com.example.ui.screens.AdminCommandScreen
 import com.example.ui.screens.AuthGateScreen
@@ -67,7 +77,6 @@ import com.example.ui.screens.PhotoLightboxDialog
 import com.example.ui.screens.PortfolioInAppBrowserDialog
 import com.example.ui.screens.ProPhotoEditorScreen
 import com.example.ui.screens.ProfileDrawerSheet
-import com.example.ui.screens.RazorpayUnlockModal
 import com.example.ui.theme.SubhaFrameStudioTheme
 import com.example.viewmodel.StudioViewModel
 import com.google.firebase.Firebase
@@ -173,6 +182,9 @@ private fun AuthenticatedStudioShell(
     val unlockRequests by viewModel.unlockRequests.collectAsStateWithLifecycle()
     val editRequests by viewModel.editRequests.collectAsStateWithLifecycle()
     val emailNotifications by viewModel.emailNotifications.collectAsStateWithLifecycle()
+    val studioNotifications by viewModel.studioNotifications.collectAsStateWithLifecycle()
+    val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
+    val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val adminMode by viewModel.adminMode.collectAsStateWithLifecycle()
     val selectedFolderTab by viewModel.selectedFolderTab.collectAsStateWithLifecycle()
     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
@@ -184,6 +196,22 @@ private fun AuthenticatedStudioShell(
     val loginGpsChecked by viewModel.loginGpsChecked.collectAsStateWithLifecycle()
 
     val isDarkTheme = localDarkOverride ?: (userProfile?.darkModeEnabled ?: false)
+
+    // Request Android 13+ POST_NOTIFICATIONS runtime permission cleanly so Admin live alerts pop up in the system shade
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(user.uid) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     // Presence tracking across app foreground/background
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -201,11 +229,11 @@ private fun AuthenticatedStudioShell(
 
     // Active modal & overlay states
     var showProfileDrawer by remember { mutableStateOf(false) }
+    var showNotificationInbox by remember { mutableStateOf(false) }
     var showPortfolioBrowser by remember { mutableStateOf(false) }
     var activeLightboxPhotoId by remember { mutableStateOf<String?>(null) }
     var activeVideoPhoto by remember { mutableStateOf<VaultPhoto?>(null) }
     var proEditorPhoto by remember { mutableStateOf<VaultPhoto?>(null) }
-    var unlockModalPhoto by remember { mutableStateOf<VaultPhoto?>(null) }
     var editModalPhoto by remember { mutableStateOf<VaultPhoto?>(null) }
     var slideshowPhotos by remember { mutableStateOf<List<VaultPhoto>?>(null) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
@@ -219,8 +247,8 @@ private fun AuthenticatedStudioShell(
         when {
             proEditorPhoto != null -> proEditorPhoto = null
             showPortfolioBrowser -> showPortfolioBrowser = false
+            showNotificationInbox -> showNotificationInbox = false
             activeVideoPhoto != null -> activeVideoPhoto = null
-            unlockModalPhoto != null -> unlockModalPhoto = null
             editModalPhoto != null -> editModalPhoto = null
             !slideshowPhotos.isNullOrEmpty() -> slideshowPhotos = null
             activeLightboxPhotoId != null -> activeLightboxPhotoId = null
@@ -305,6 +333,7 @@ private fun AuthenticatedStudioShell(
                                 unlockRequests = unlockRequests,
                                 editRequests = editRequests,
                                 emailNotifications = emailNotifications,
+                                studioNotifications = studioNotifications,
                                 userProfile = userProfile,
                                 isDarkTheme = isDarkTheme,
                                 isOnline = isOnline,
@@ -315,6 +344,13 @@ private fun AuthenticatedStudioShell(
                                 onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) },
                                 onOpenProfileDrawer = { showProfileDrawer = true },
                                 onOpenPortfolio = { showPortfolioBrowser = true },
+                                onPhotoClick = { item ->
+                                    if (item.isVideoAsset()) {
+                                        activeVideoPhoto = item
+                                    } else {
+                                        activeLightboxPhotoId = item.id
+                                    }
+                                },
                                 onSaveWatermarkConfig = { viewModel.saveStudioConfig(it) },
                                 onUploadCustomWatermarkPng = { uri ->
                                     viewModel.uploadCustomWatermarkPng(context, uri)
@@ -336,6 +372,12 @@ private fun AuthenticatedStudioShell(
                                 },
                                 onUpdateAlbumSubmissionStatus = { sub, status ->
                                     viewModel.updateAlbumSubmissionStatus(sub, status)
+                                },
+                                onSendStudioNotification = { title, message, notifScope, uids, urgent, onDone ->
+                                    viewModel.sendStudioNotification(title, message, notifScope, uids, urgent, onDone)
+                                },
+                                onDeleteStudioNotification = { notif ->
+                                    viewModel.deleteStudioNotification(notif)
                                 }
                             )
                         } else {
@@ -351,6 +393,7 @@ private fun AuthenticatedStudioShell(
                                 isDarkTheme = isDarkTheme,
                                 soundEnabled = soundEnabled,
                                 isOnline = isOnline,
+                                unreadNotificationCount = unreadNotificationCount,
                                 selectedFolderTab = selectedFolderTab,
                                 loadBlobBase64 = { viewModel.loadBlobBase64(it) },
                                 onSelectFolderTab = { viewModel.selectFolderTab(it) },
@@ -359,6 +402,10 @@ private fun AuthenticatedStudioShell(
                                 },
                                 onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) },
                                 onToggleSound = { viewModel.toggleSoundEnabled() },
+                                onOpenNotifications = {
+                                    showNotificationInbox = true
+                                    viewModel.markNotificationsRead()
+                                },
                                 onOpenProfileDrawer = { showProfileDrawer = true },
                                 onOpenPortfolio = { showPortfolioBrowser = true },
                                 onPhotoClick = { item ->
@@ -369,10 +416,9 @@ private fun AuthenticatedStudioShell(
                                     }
                                 },
                                 onToggleFavorite = { viewModel.toggleFavorite(it) },
-                                onRequestUnlock = { unlockModalPhoto = it },
+                                onRequestUnlock = { viewModel.requestDownloadAccess(it) },
                                 onRequestEdit = { editModalPhoto = it },
                                 onDownloadOriginal = { viewModel.downloadSingleOriginal(context, it) },
-                                onDownloadZip = { list -> viewModel.downloadVaultZip(context, list) },
                                 onStartSlideshow = { list ->
                                     val slideReady = list.filter { !it.isVideoAsset() }
                                     if (slideReady.isNotEmpty()) slideshowPhotos = slideReady
@@ -400,7 +446,7 @@ private fun AuthenticatedStudioShell(
                     loadBlobBase64 = { viewModel.loadBlobBase64(it) },
                     onDismiss = { activeLightboxPhotoId = null },
                     onToggleFavorite = { viewModel.toggleFavorite(activeLightboxPhoto) },
-                    onRequestUnlock = { unlockModalPhoto = activeLightboxPhoto },
+                    onRequestUnlock = { viewModel.requestDownloadAccess(activeLightboxPhoto) },
                     onRequestEdit = { editModalPhoto = activeLightboxPhoto },
                     onDownloadOriginal = { viewModel.downloadSingleOriginal(context, activeLightboxPhoto) },
                     onOpenProEditor = if (viewModel.isSuperAdmin && !activeLightboxPhoto.isVideoAsset()) {
@@ -422,7 +468,7 @@ private fun AuthenticatedStudioShell(
                     isSuperAdminBypass = viewModel.isSuperAdmin,
                     resolveVideoFile = { viewModel.resolveCachedVideoFile(context, it) },
                     onDismiss = { activeVideoPhoto = null },
-                    onRequestUnlock = { unlockModalPhoto = vid },
+                    onRequestUnlock = { viewModel.requestDownloadAccess(vid) },
                     onDownloadOriginal = { viewModel.downloadSingleOriginal(context, vid) }
                 )
             }
@@ -449,22 +495,6 @@ private fun AuthenticatedStudioShell(
             if (showPortfolioBrowser) {
                 PortfolioInAppBrowserDialog(
                     onDismiss = { showPortfolioBrowser = false }
-                )
-            }
-
-            // Return-Safe Razorpay / UPI Unlock Modal
-            if (unlockModalPhoto != null) {
-                val target = unlockModalPhoto!!
-                RazorpayUnlockModal(
-                    photo = target,
-                    studioConfig = studioConfig,
-                    isBusy = busyMessage != null,
-                    onDismiss = { unlockModalPhoto = null },
-                    onSubmitTransactionId = { txn ->
-                        viewModel.submitUnlockRequest(target, txn) {
-                            unlockModalPhoto = null
-                        }
-                    }
                 )
             }
 
@@ -497,7 +527,6 @@ private fun AuthenticatedStudioShell(
             if (showProfileDrawer) {
                 val myFavCount = favorites.count { it.userId == viewModel.currentUserId }
                 val myEditCount = editRequests.count { it.userId == viewModel.currentUserId }
-                val totalEarnings = unlockRequests.filter { it.status == "APPROVED" }.sumOf { it.amountInr }
                 val pendingActions = unlockRequests.count { it.status == "PENDING" } +
                     editRequests.count { it.status == "PENDING" } +
                     albumSubmissions.count { it.status == "SUBMITTED" }
@@ -513,7 +542,6 @@ private fun AuthenticatedStudioShell(
                     totalPhotosCount = photos.size,
                     favoritedCount = myFavCount,
                     editRequestsCount = myEditCount,
-                    totalEarningsInr = totalEarnings,
                     unlockedCount = photos.count { it.allowDownload },
                     totalClientsCount = allClients.size,
                     onlineClientsCount = allClients.count { it.online },
@@ -535,11 +563,19 @@ private fun AuthenticatedStudioShell(
                 )
             }
 
+            // Studio Notification Inbox Modal Sheet
+            if (showNotificationInbox) {
+                NotificationInboxSheet(
+                    notifications = studioNotifications,
+                    onDismiss = { showNotificationInbox = false }
+                )
+            }
+
             // Busy Progress Pill
             if (!busyMessage.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(50.dp),
-                    color = Color(0xE6111827),
+                    color = Color(0xEC3E0810),
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -564,6 +600,15 @@ private fun AuthenticatedStudioShell(
                     }
                 }
             }
+
+            // Live Real-Time Device Download Progress Pill
+            LiveDownloadProgressPill(
+                state = downloadProgress,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 112.dp)
+            )
 
             // Animated Real-Time Glass Toast Alert
             AnimatedGlassToastHost(

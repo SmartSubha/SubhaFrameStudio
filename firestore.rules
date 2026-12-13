@@ -58,7 +58,7 @@ service cloud.firestore {
         data.watermarkOpacity is number && data.watermarkOpacity >= 0.05 && data.watermarkOpacity <= 1.0 &&
         data.proofingMode is bool &&
         data.razorpayBaseUrl is string && data.razorpayBaseUrl.size() >= 8 && data.razorpayBaseUrl.size() <= 200 &&
-        data.pricePerPhoto is int && data.pricePerPhoto >= 1 && data.pricePerPhoto <= 100000 &&
+        data.pricePerPhoto is int && data.pricePerPhoto >= 0 && data.pricePerPhoto <= 100000 &&
         data.whatsappUrl is string && data.whatsappUrl.size() >= 8 && data.whatsappUrl.size() <= 200 &&
         data.studioName is string && data.studioName.size() >= 2 && data.studioName.size() <= 80 &&
         (!('customWatermarkData' in data) || (data.customWatermarkData is string && data.customWatermarkData.size() <= 350000)) &&
@@ -200,7 +200,7 @@ service cloud.firestore {
         data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
         data.photoId is string && data.photoId.size() >= 1 && data.photoId.size() <= 128 &&
         data.photoTitle is string && data.photoTitle.size() >= 1 && data.photoTitle.size() <= 120 &&
-        data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 100000 &&
+        data.amountInr is int && data.amountInr >= 0 && data.amountInr <= 100000 &&
         data.transactionId is string && data.transactionId.size() >= 3 && data.transactionId.size() <= 80 &&
         data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
         isValidTimestamp(data.createdAt) &&
@@ -235,6 +235,26 @@ service cloud.firestore {
         data.eventType in ['NEW_UPLOAD', 'EDIT_RESOLVED', 'UNLOCK_APPROVED', 'ALBUM_SUBMITTED'] &&
         data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 200 &&
         data.status in ['QUEUED', 'SENT', 'FAILED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStudioNotification(data) {
+      return data.keys().hasAll([
+          'title', 'message', 'targetScope', 'targetUids', 'broadcastAll',
+          'senderName', 'senderUid', 'priority', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'message', 'targetScope', 'targetUids', 'broadcastAll',
+          'senderName', 'senderUid', 'priority', 'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 1000 &&
+        data.targetScope in ['ALL', 'SPECIFIC', 'MULTI'] &&
+        isValidStringList(data.targetUids, 150) &&
+        data.broadcastAll is bool &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.priority in ['NORMAL', 'URGENT'] &&
         isValidTimestamp(data.createdAt);
     }
 
@@ -394,6 +414,26 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if isAdmin() && isValidId(notifId) && isValidEmailNotification(incoming());
       allow update: if isAdmin() && isValidId(notifId) && isValidEmailNotification(incoming());
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    // 10. Admin-to-Client Real-Time Studio Notifications (Admin-write; scoped read by broadcastAll or targetUids)
+    match /studio_notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        isAdmin() ||
+        existing().broadcastAll == true ||
+        request.auth.uid in existing().targetUids
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.broadcastAll == true ||
+        request.auth.uid in resource.data.targetUids
+      );
+      allow create: if isAdmin() &&
+        isValidId(notifId) &&
+        incoming().senderUid == request.auth.uid &&
+        isValidStudioNotification(incoming());
+      allow update: if false;
       allow delete: if isAdmin() && isValidId(notifId);
     }
   }

@@ -1,13 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +28,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,51 +36,44 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AdminPanelSettings
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.AlbumSubmission
 import com.example.data.PhotoFavorite
@@ -91,16 +82,20 @@ import com.example.data.StudioConstants
 import com.example.data.UnlockRequest
 import com.example.data.UserProfile
 import com.example.data.VaultPhoto
+import com.example.ui.components.CircularStudioLogo
 import com.example.ui.components.FloatingGlassCard
 import com.example.ui.components.MagneticActionButton
+import com.example.ui.components.SharodiyaAlponaDivider
+import com.example.ui.components.SharodiyaLotusWatermarkCanvas
 import com.example.ui.components.StudioAsyncPhoto
+import com.example.ui.components.StudioLuxuryBackdrop
 import com.example.ui.components.SubhaFrameBrandMark
 import com.example.ui.components.WatermarkOverlay
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DeepNavyTeal
+import com.example.ui.theme.CinzelHeritageFamily
+import com.example.ui.theme.DiyaGold
 import com.example.ui.theme.LocalStudioColors
+import com.example.ui.theme.SindoorCrimson
 import com.example.util.LocationVerificationHelper
-import kotlinx.coroutines.delay
 
 @Composable
 fun ClientVaultScreen(
@@ -115,12 +110,14 @@ fun ClientVaultScreen(
     isDarkTheme: Boolean,
     soundEnabled: Boolean,
     isOnline: Boolean,
+    unreadNotificationCount: Int,
     selectedFolderTab: String,
     loadBlobBase64: suspend (String) -> String?,
     onSelectFolderTab: (String) -> Unit,
     onSwitchToAdminCommand: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenProfileDrawer: () -> Unit,
     onOpenPortfolio: () -> Unit,
     onPhotoClick: (VaultPhoto) -> Unit,
@@ -128,7 +125,6 @@ fun ClientVaultScreen(
     onRequestUnlock: (VaultPhoto) -> Unit,
     onRequestEdit: (VaultPhoto) -> Unit,
     onDownloadOriginal: (VaultPhoto) -> Unit,
-    onDownloadZip: (List<VaultPhoto>) -> Unit,
     onStartSlideshow: (List<VaultPhoto>) -> Unit,
     onExportAlbumPdf: (albumTitle: String, finishStyle: String, notes: String, selected: List<VaultPhoto>) -> Unit,
     onSubmitAlbumToAdmin: (albumTitle: String, finishStyle: String, notes: String, selected: List<VaultPhoto>, onDone: () -> Unit) -> Unit
@@ -156,45 +152,89 @@ fun ClientVaultScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    StudioLuxuryBackdrop {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Frosted Floating Glass Header
-            Surface(
-                color = studioColors.glassSurface,
-                shadowElevation = 4.dp,
-                border = BorderStroke(0.8.dp, studioColors.glassBorder),
-                modifier = Modifier.fillMaxWidth()
+            // Crisp, Compact Royal Maroon Header (Clean 1-row chrome, photo-first!)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(studioColors.heroStart, studioColors.heroMid)
+                        )
+                    )
             ) {
+                SharodiyaLotusWatermarkCanvas(
+                    tint = DiyaGold,
+                    alpha = 0.11f,
+                    modifier = Modifier.matchParentSize()
+                )
                 Column(
                     modifier = Modifier
                         .statusBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        SubhaFrameBrandMark(compact = true)
+                        SubhaFrameBrandMark(compact = true, forceLightInk = true)
                         Spacer(Modifier.weight(1f))
 
+                        // Meet SMART SUBHA Portfolio
                         IconButton(
-                            onClick = onToggleSound,
+                            onClick = onOpenPortfolio,
                             modifier = Modifier
                                 .size(38.dp)
-                                .testTag("sound_toggle_button")
+                                .testTag("meet_smart_subha_chip")
                         ) {
                             Icon(
-                                imageVector = if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                                contentDescription = if (soundEnabled) "Mute chimes" else "Enable chimes",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
+                                imageVector = Icons.Rounded.Language,
+                                contentDescription = "Meet SMART SUBHA Portfolio",
+                                tint = DiyaGold,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+
+                        // Notification Bell
+                        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                            IconButton(
+                                onClick = onOpenNotifications,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("notifications_inbox_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Notifications,
+                                    contentDescription = "Studio Notifications",
+                                    tint = if (unreadNotificationCount > 0) DiyaGold else Color(0xFFFDF5E8),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            if (unreadNotificationCount > 0) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFFE11D48),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 5.dp, end = 5.dp)
+                                        .size(15.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (unreadNotificationCount > 9) "9+" else unreadNotificationCount.toString(),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Theme Toggle
                         IconButton(
                             onClick = onToggleTheme,
                             modifier = Modifier
@@ -203,19 +243,21 @@ fun ClientVaultScreen(
                         ) {
                             Icon(
                                 imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = "Toggle light or dark theme",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = "Switch Theme",
+                                tint = Color(0xFFFDF5E8),
                                 modifier = Modifier.size(19.dp)
                             )
                         }
+
                         Spacer(Modifier.width(4.dp))
-                        // Profile Avatar Trigger
+
+                        // Profile Avatar
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
+                                .background(Color(0x33FFFFFF))
+                                .border(1.4.dp, DiyaGold, CircleShape)
                                 .clickable(onClick = onOpenProfileDrawer)
                                 .testTag("profile_drawer_button"),
                             contentAlignment = Alignment.Center
@@ -224,200 +266,113 @@ fun ClientVaultScreen(
                             if (avatar.isNotBlank() && avatar.startsWith("http")) {
                                 AsyncImage(
                                     model = avatar,
-                                    contentDescription = "Open Profile Drawer",
+                                    contentDescription = "Profile & Settings",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.AccountCircle,
-                                    contentDescription = "Open Profile Drawer",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp)
+                                    contentDescription = "Profile & Settings",
+                                    tint = DiyaGold,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
                     }
 
-                    // Meet SMART SUBHA Portfolio Chip + Live Network Status Strip
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Surface(
-                            onClick = onOpenPortfolio,
-                            shape = RoundedCornerShape(50.dp),
-                            color = Color(0xFF0D1114),
-                            border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.7f)),
-                            modifier = Modifier.testTag("meet_smart_subha_chip")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Language,
-                                    contentDescription = null,
-                                    tint = ChampagneGold,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Meet SMART SUBHA",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(50.dp),
-                            color = if (isOnline) studioColors.liveGreenContainer else MaterialTheme.colorScheme.tertiaryContainer,
-                            border = BorderStroke(
-                                0.8.dp,
-                                if (isOnline) studioColors.liveGreen.copy(alpha = 0.4f) else ChampagneGold.copy(alpha = 0.5f)
-                            )
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isOnline) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
-                                    contentDescription = null,
-                                    tint = if (isOnline) studioColors.liveGreen else ChampagneGold,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = if (isOnline) "Live Network" else "Cached Mode",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        if (!isSuperAdmin && !userProfile?.locationLabel.isNullOrBlank()) {
-                            Spacer(Modifier.weight(1f))
-                            Icon(
-                                imageVector = Icons.Rounded.GpsFixed,
-                                contentDescription = "GPS Verified",
-                                tint = studioColors.liveGreen,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-
-                    // Admin Bypass Pill
+                    // Clean 1-Tap Return Bar when Admin previews Client View
                     if (isSuperAdmin) {
                         Surface(
                             onClick = onSwitchToAdminCommand,
-                            shape = RoundedCornerShape(50.dp),
-                            color = studioColors.liveGreenContainer,
-                            border = BorderStroke(1.dp, studioColors.liveGreen.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0x45120306),
+                            border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("admin_mode_switcher_pill")
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(studioColors.liveGreen)
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = DiyaGold,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Normal User View (Admin Bypass Active)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = "Client Preview Mode",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFFFFF8EC),
                                     modifier = Modifier.weight(1f)
                                 )
-                                Icon(
-                                    imageVector = Icons.Rounded.AdminPanelSettings,
-                                    contentDescription = "Switch to Admin Command",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                Text(
+                                    text = "Back to Admin →",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DiyaGold
                                 )
-                            }
-                        }
-                    }
-
-                    // Smart Folder Tabs (including Videos + Album & Mood Board)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StudioConstants.GALLERY_TABS.forEach { tab ->
-                            val isSelected = selectedFolderTab == tab
-                            val label = if (tab == "Album & Mood Board") {
-                                "Album & Mood Board (${myFavPhotoIds.size})"
-                            } else tab
-                            val bg by animateColorAsState(
-                                targetValue = if (isSelected) studioColors.darkChrome else MaterialTheme.colorScheme.surface,
-                                animationSpec = tween(200),
-                                label = "tab_bg"
-                            )
-                            val fg by animateColorAsState(
-                                targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                animationSpec = tween(200),
-                                label = "tab_fg"
-                            )
-                            Surface(
-                                onClick = { onSelectFolderTab(tab) },
-                                shape = RoundedCornerShape(50.dp),
-                                color = bg,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) bg else studioColors.glassBorder
-                                ),
-                                modifier = Modifier.testTag("folder_tab_${tab.lowercase().replace(" ", "_")}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    if (tab == "Videos") {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Videocam,
-                                            contentDescription = null,
-                                            tint = if (isSelected) ChampagneGold else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                    }
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = fg
-                                    )
-                                    if (tab == "Album & Mood Board") {
-                                        Spacer(Modifier.width(5.dp))
-                                        Icon(
-                                            imageVector = Icons.Rounded.Favorite,
-                                            contentDescription = null,
-                                            tint = studioColors.heartRed,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
 
-            // Main Content: Dedicated Album & Mood Board Tab OR Staggered Masonry Editorial Gallery
+            // Clean Category Filter Chips (only shown when browsing Gallery, hidden on Album tab for cleaner UX)
+            if (selectedFolderTab != "Album & Mood Board") {
+                val galleryCategories = remember {
+                    StudioConstants.GALLERY_TABS.filter { it != "Album & Mood Board" }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    galleryCategories.forEach { tab ->
+                        val isSelected = selectedFolderTab == tab
+                        val activeBg = if (studioColors.isDark) DiyaGold else SindoorCrimson
+                        val activeFg = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4)
+                        Surface(
+                            onClick = { onSelectFolderTab(tab) },
+                            shape = RoundedCornerShape(50.dp),
+                            color = if (isSelected) activeBg else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) activeBg else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.testTag("folder_tab_${tab.lowercase().replace(" ", "_")}")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                if (tab == "Videos") {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Videocam,
+                                        contentDescription = null,
+                                        tint = if (isSelected) activeFg else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                Text(
+                                    text = tab,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) activeFg else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Main Gallery OR Album Mood Board
             BoxWithConstraints(modifier = Modifier.weight(1f)) {
                 if (selectedFolderTab == "Album & Mood Board") {
                     AlbumMoodBoardSection(
@@ -435,10 +390,7 @@ fun ClientVaultScreen(
                         }
                     )
                 } else {
-                    val columns = when {
-                        maxWidth >= 840.dp -> 3
-                        else -> 2
-                    }
+                    val columns = if (maxWidth >= 840.dp) 3 else 2
                     if (filteredPhotos.isEmpty()) {
                         EmptyVaultState(
                             tabName = selectedFolderTab,
@@ -446,20 +398,44 @@ fun ClientVaultScreen(
                             onOpenAdmin = onSwitchToAdminCommand
                         )
                     } else {
+                        val spotlight = if (selectedFolderTab == "All Photos" && filteredPhotos.size >= 2) {
+                            filteredPhotos.first()
+                        } else null
+                        val gridItems = if (spotlight != null) filteredPhotos.drop(1) else filteredPhotos
+
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(columns),
                             contentPadding = PaddingValues(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 12.dp,
-                                bottom = 138.dp
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = 4.dp,
+                                bottom = 104.dp
                             ),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalItemSpacing = 12.dp,
                             modifier = Modifier.fillMaxSize()
                         ) {
+                            if (spotlight != null) {
+                                item(
+                                    key = "hero_${spotlight.id}",
+                                    span = StaggeredGridItemSpan.FullLine
+                                ) {
+                                    HeroDeliverySpotlightCard(
+                                        photo = spotlight,
+                                        studioConfig = studioConfig,
+                                        isFavorited = spotlight.id in myFavPhotoIds,
+                                        hasPendingUnlock = spotlight.id in pendingUnlockPhotoIds,
+                                        isSuperAdminBypass = isSuperAdmin,
+                                        loadBlobBase64 = loadBlobBase64,
+                                        onCardClick = { onPhotoClick(spotlight) },
+                                        onToggleFavorite = { onToggleFavorite(spotlight) },
+                                        onRequestUnlock = { onRequestUnlock(spotlight) },
+                                        onDownloadOriginal = { onDownloadOriginal(spotlight) }
+                                    )
+                                }
+                            }
                             itemsIndexed(
-                                items = filteredPhotos,
+                                items = gridItems,
                                 key = { _, item -> item.id }
                             ) { index, photo ->
                                 VaultPhotoMasonryCard(
@@ -473,7 +449,6 @@ fun ClientVaultScreen(
                                     onCardClick = { onPhotoClick(photo) },
                                     onToggleFavorite = { onToggleFavorite(photo) },
                                     onRequestUnlock = { onRequestUnlock(photo) },
-                                    onRequestEdit = { onRequestEdit(photo) },
                                     onDownloadOriginal = { onDownloadOriginal(photo) }
                                 )
                             }
@@ -483,79 +458,275 @@ fun ClientVaultScreen(
             }
         }
 
-        // Floating Frosted Glass Bottom Dock
+        // Clean Single-Row Floating Bottom Navigation Pill
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = studioColors.glassSurface,
-            border = BorderStroke(1.dp, studioColors.glassBorder),
+            shape = RoundedCornerShape(28.dp),
+            color = studioColors.darkChrome,
+            border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.45f)),
             shadowElevation = 14.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
                 .fillMaxWidth()
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    MagneticActionButton(
-                        text = "Slideshow",
-                        icon = Icons.Rounded.PlayArrow,
-                        testTagName = "dock_slideshow_button",
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        shimmerEnabled = false,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onStartSlideshow(filteredPhotos) }
+                SharodiyaBottomNavPill(
+                    label = "Gallery",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    selected = selectedFolderTab != "Album & Mood Board",
+                    testTagName = "nav_vault_pill",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelectFolderTab("All Photos") }
+                )
+                SharodiyaBottomNavPill(
+                    label = if (myFavPhotoIds.isNotEmpty()) "Album (${myFavPhotoIds.size})" else "Album",
+                    icon = Icons.Rounded.Favorite,
+                    selected = selectedFolderTab == "Album & Mood Board",
+                    testTagName = "nav_album_pill",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelectFolderTab("Album & Mood Board") }
+                )
+                SharodiyaBottomNavPill(
+                    label = "Slideshow",
+                    icon = Icons.Rounded.PlayArrow,
+                    selected = false,
+                    testTagName = "dock_slideshow_button",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onStartSlideshow(filteredPhotos) }
+                )
+                SharodiyaBottomNavPill(
+                    label = "WhatsApp",
+                    icon = Icons.Rounded.Chat,
+                    selected = false,
+                    testTagName = "dock_whatsapp_button",
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val waUrl = studioConfig.whatsappUrl.ifBlank { StudioConstants.DEFAULT_WHATSAPP_URL }
+                        LocationVerificationHelper.openExternalUrl(context, waUrl)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharodiyaBottomNavPill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    testTagName: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) DiyaGold else Color.Transparent,
+        animationSpec = tween(200),
+        label = "nav_pill_bg"
+    )
+    val contentTint by animateColorAsState(
+        targetValue = if (selected) Color(0xFF28070C) else Color(0xFFF6E7D3),
+        animationSpec = tween(200),
+        label = "nav_pill_fg"
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = pillBg,
+        modifier = modifier
+            .height(48.dp)
+            .testTag(testTagName)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = contentTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroDeliverySpotlightCard(
+    photo: VaultPhoto,
+    studioConfig: StudioConfig,
+    isFavorited: Boolean,
+    hasPendingUnlock: Boolean,
+    isSuperAdminBypass: Boolean,
+    loadBlobBase64: suspend (String) -> String?,
+    onCardClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onRequestUnlock: () -> Unit,
+    onDownloadOriginal: () -> Unit
+) {
+    val studioColors = LocalStudioColors.current
+
+    FloatingGlassCard(
+        cornerRadius = 22.dp,
+        enableTilt = false,
+        onClick = onCardClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("hero_spotlight_card_${photo.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.48f)
+        ) {
+            StudioAsyncPhoto(
+                imageSource = photo.displayPreviewSource(),
+                contentDescription = photo.title,
+                loadBlobBase64 = loadBlobBase64,
+                modifier = Modifier.fillMaxSize()
+            )
+            WatermarkOverlay(
+                config = studioConfig,
+                proofingModeOverride = photo.proofingMode && !photo.isVideoAsset()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x38000000),
+                                Color.Transparent,
+                                Color(0xD91A0509)
+                            )
+                        )
                     )
-                    MagneticActionButton(
-                        text = "ZIP Lossless",
-                        icon = Icons.Rounded.FolderZip,
-                        testTagName = "dock_zip_button",
-                        containerColor = DeepNavyTeal,
-                        contentColor = Color.White,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1.2f),
-                        onClick = { onDownloadZip(filteredPhotos) }
-                    )
-                    MagneticActionButton(
-                        text = "WhatsApp",
-                        icon = Icons.Rounded.Chat,
-                        testTagName = "dock_whatsapp_button",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shimmerEnabled = false,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(0.95f),
-                        onClick = {
-                            val waUrl = studioConfig.whatsappUrl.ifBlank { StudioConstants.DEFAULT_WHATSAPP_URL }
-                            LocationVerificationHelper.openExternalUrl(context, waUrl)
-                        }
+            )
+            Surface(
+                color = DiyaGold,
+                shape = RoundedCornerShape(50.dp),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = if (photo.isVideoAsset()) "LATEST VIDEO" else "LATEST DELIVERY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF28070C),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+            Surface(
+                onClick = onToggleFavorite,
+                shape = CircleShape,
+                color = Color(0x881A0509),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isFavorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Favorite",
+                        tint = if (isFavorited) studioColors.heartRed else Color.White,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(14.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Protected Content • ${StudioConstants.BRAND_TRADEMARK}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = photo.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color(0xFFFFF8EC),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = "${photo.folder} • ${photo.fileSizeLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DiyaGold
+                    )
+                }
+                if (photo.allowDownload || isSuperAdminBypass) {
+                    Surface(
+                        onClick = onDownloadOriginal,
+                        shape = RoundedCornerShape(50.dp),
+                        color = DiyaGold,
+                        modifier = Modifier.testTag("hero_download_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = "Save to device",
+                                tint = Color(0xFF28070C),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Save",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF28070C)
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        onClick = onRequestUnlock,
+                        shape = RoundedCornerShape(50.dp),
+                        color = if (hasPendingUnlock) studioColors.liveGreen else SindoorCrimson,
+                        border = BorderStroke(1.dp, DiyaGold.copy(alpha = 0.7f)),
+                        modifier = Modifier.testTag("hero_request_access_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (hasPendingUnlock) Icons.Rounded.Check else Icons.Rounded.Lock,
+                                contentDescription = "Request download access",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = if (hasPendingUnlock) "Requested" else "Request",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -574,17 +745,9 @@ private fun VaultPhotoMasonryCard(
     onCardClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRequestUnlock: () -> Unit,
-    onRequestEdit: () -> Unit,
     onDownloadOriginal: () -> Unit
 ) {
     val studioColors = LocalStudioColors.current
-    var revealed by remember(photo.id) { mutableStateOf(false) }
-    var showExifExpanded by remember(photo.id) { mutableStateOf(false) }
-
-    LaunchedEffect(photo.id) {
-        delay((index % 6) * 45L)
-        revealed = true
-    }
 
     val heartScale by animateFloatAsState(
         targetValue = if (isFavorited) 1.18f else 1f,
@@ -594,297 +757,209 @@ private fun VaultPhotoMasonryCard(
 
     val aspectRatio = remember(photo.widthPx, photo.heightPx, index) {
         if (photo.widthPx > 0 && photo.heightPx > 0) {
-            (photo.widthPx.toFloat() / photo.heightPx.toFloat()).coerceIn(0.68f, 1.45f)
+            (photo.widthPx.toFloat() / photo.heightPx.toFloat()).coerceIn(0.72f, 1.35f)
         } else {
-            if (index % 3 == 0) 0.76f else if (index % 3 == 1) 0.92f else 1.12f
+            if (index % 3 == 0) 0.78f else if (index % 3 == 1) 0.94f else 1.08f
         }
     }
-    val unlockPrice = if (photo.priceInr > 0) photo.priceInr else studioConfig.pricePerPhoto
 
-    AnimatedVisibility(
-        visible = revealed,
-        enter = fadeIn(tween(280)) + slideInVertically(initialOffsetY = { 36 })
+    FloatingGlassCard(
+        cornerRadius = 18.dp,
+        enableTilt = false,
+        onClick = onCardClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("photo_card_${photo.id}")
     ) {
-        FloatingGlassCard(
-            cornerRadius = 18.dp,
-            enableTilt = true,
-            onClick = onCardClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("photo_card_${photo.id}")
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(aspectRatio)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                ) {
-                    StudioAsyncPhoto(
-                        imageSource = photo.displayPreviewSource(),
-                        contentDescription = photo.title,
-                        loadBlobBase64 = loadBlobBase64,
-                        modifier = Modifier.fillMaxSize()
-                    )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Pure, Full-Bleed Photo Area
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspectRatio)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            ) {
+                StudioAsyncPhoto(
+                    imageSource = photo.displayPreviewSource(),
+                    contentDescription = photo.title,
+                    loadBlobBase64 = loadBlobBase64,
+                    modifier = Modifier.fillMaxSize()
+                )
 
-                    WatermarkOverlay(
-                        config = studioConfig,
-                        proofingModeOverride = photo.proofingMode && !photo.isVideoAsset()
-                    )
+                WatermarkOverlay(
+                    config = studioConfig,
+                    proofingModeOverride = photo.proofingMode && !photo.isVideoAsset()
+                )
 
-                    // Video Play Emblem + Duration Pill
-                    if (photo.isVideoAsset()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayCircleFilled,
-                                contentDescription = "Play lossless video",
-                                tint = Color.White.copy(alpha = 0.92f),
-                                modifier = Modifier.size(48.dp)
-                            )
-                        }
-                        Surface(
-                            color = Color(0xCC0D1114),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Videocam,
-                                    contentDescription = null,
-                                    tint = ChampagneGold,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = photo.videoDurationLabel.ifBlank { "VIDEO" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    } else if (photo.hasEditedVersion) {
-                        Surface(
-                            color = Color(0xCC111827),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Compare,
-                                    contentDescription = null,
-                                    tint = studioColors.goldAccent,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Before / After",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    // Top-right Animated Favorite Heart
-                    Surface(
-                        onClick = onToggleFavorite,
-                        shape = CircleShape,
-                        color = Color(0xA6111827),
+                if (photo.isVideoAsset()) {
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(36.dp)
-                            .testTag("favorite_button_${photo.id}")
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayCircleFilled,
+                            contentDescription = "Play video",
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+                    Surface(
+                        color = Color(0xBB0D1114),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = photo.videoDurationLabel.ifBlank { "VIDEO" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                } else if (photo.hasEditedVersion) {
+                    Surface(
+                        color = Color(0xBB111827),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        ) {
                             Icon(
-                                imageVector = if (isFavorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = if (isFavorited) "Remove from album" else "Add to album",
-                                tint = if (isFavorited) studioColors.heartRed else Color.White,
-                                modifier = Modifier
-                                    .size(19.dp)
-                                    .scale(heartScale)
+                                imageVector = Icons.Rounded.Compare,
+                                contentDescription = null,
+                                tint = DiyaGold,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = "Edited",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
                             )
                         }
                     }
+                }
 
-                    if (!photo.allowDownload) {
-                        Box(
+                // Heart Favorite Button
+                Surface(
+                    onClick = onToggleFavorite,
+                    shape = CircleShape,
+                    color = Color(0x8814080B),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(34.dp)
+                        .testTag("favorite_button_${photo.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isFavorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (isFavorited) "Remove from album" else "Add to album",
+                            tint = if (isFavorited) studioColors.heartRed else Color.White,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color(0x66111827))
-                                    )
-                                )
+                                .size(18.dp)
+                                .scale(heartScale)
                         )
                     }
                 }
 
-                // Editorial Metadata & Action Footer
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                // Clean View-Only Indicator Pill when Download is OFF
+                if (!photo.allowDownload) {
+                    Surface(
+                        color = Color(0xB31A070B),
+                        shape = RoundedCornerShape(50.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
                     ) {
-                        Text(
-                            text = photo.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Surface(
-                            onClick = { showExifExpanded = !showExifExpanded },
-                            shape = CircleShape,
-                            color = if (showExifExpanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .size(28.dp)
-                                .testTag("exif_info_button_${photo.id}")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = "EXIF Specs",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = DiyaGold,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (hasPendingUnlock) "Requested" else "Download Off",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFFF8EC)
+                            )
                         }
                     }
+                }
+            }
 
-                    AnimatedVisibility(visible = showExifExpanded) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(8.dp)) {
-                                Text(
-                                    text = if (photo.isVideoAsset()) "Lossless Video Specs" else "EXIF Info",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "${photo.exifCamera} • ${photo.exifLens}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${photo.exifAperture} • ${photo.exifShutter} • ${photo.fileSizeLabel}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+            // Crisp Single-Row Card Footer (Title + 1 Clean Action Button — zero button clutter!)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 9.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = photo.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = photo.fileSizeLabel.ifBlank { photo.folder },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (photo.allowDownload || isSuperAdminBypass) {
+                    Surface(
+                        onClick = onDownloadOriginal,
+                        shape = CircleShape,
+                        color = if (studioColors.isDark) DiyaGold else SindoorCrimson,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("download_original_button_${photo.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = "Save lossless original to device",
+                                tint = if (studioColors.isDark) Color(0xFF1A070B) else Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
-
-                    if (!photo.isVideoAsset()) {
-                        Surface(
-                            onClick = onRequestEdit,
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("need_edit_button_${photo.id}")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Need Edit",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                } else {
+                    Surface(
+                        onClick = onRequestUnlock,
+                        shape = CircleShape,
+                        color = if (hasPendingUnlock) studioColors.liveGreenContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("request_access_button_${photo.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (hasPendingUnlock) Icons.Rounded.Check else Icons.Rounded.Lock,
+                                contentDescription = if (hasPendingUnlock) "Download access requested" else "Request download access",
+                                tint = if (hasPendingUnlock) studioColors.liveGreen else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
                         }
-                    }
-
-                    if (!photo.allowDownload) {
-                        MagneticActionButton(
-                            text = if (hasPendingUnlock) "Pending Approval (₹$unlockPrice)" else "Pay ₹$unlockPrice to Smart Subha To Download This",
-                            icon = Icons.Rounded.Lock,
-                            testTagName = "pay_unlock_button_${photo.id}",
-                            containerColor = if (hasPendingUnlock) MaterialTheme.colorScheme.tertiaryContainer else Color(0xFF2B2418),
-                            contentColor = if (hasPendingUnlock) MaterialTheme.colorScheme.onTertiaryContainer else Color(0xFFF9F2E4),
-                            borderColor = studioColors.goldAccent.copy(alpha = 0.65f),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onRequestUnlock
-                        )
-
-                        if (isSuperAdminBypass) {
-                            Surface(
-                                onClick = onDownloadOriginal,
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("admin_download_free_button_${photo.id}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = "Admin: Download Free",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        MagneticActionButton(
-                            text = if (photo.isVideoAsset()) "Download Video" else "Download Original",
-                            icon = Icons.Rounded.Download,
-                            testTagName = "download_original_button_${photo.id}",
-                            containerColor = DeepNavyTeal,
-                            contentColor = Color.White,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onDownloadOriginal
-                        )
                     }
                 }
             }
@@ -898,44 +973,59 @@ private fun EmptyVaultState(
     isAdmin: Boolean,
     onOpenAdmin: () -> Unit
 ) {
+    val studioColors = LocalStudioColors.current
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         FloatingGlassCard(
-            cornerRadius = 22.dp,
+            cornerRadius = 24.dp,
             enableTilt = false,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(horizontal = 24.dp, vertical = 28.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PhotoLibrary,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp)
+                CircularStudioLogo(size = 76.dp)
+                Text(
+                    text = StudioConstants.BRAND_TRADEMARK,
+                    fontFamily = CinzelHeritageFamily,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = studioColors.goldAccent,
+                    letterSpacing = 2.2.sp
+                )
+                SharodiyaAlponaDivider(accentColor = studioColors.goldAccent)
+                Text(
+                    text = if (tabName == "All Photos") "No Photos Uploaded Yet" else "No Uploads in $tabName",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "No Media in $tabName Yet",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Your photographer's newly uploaded lossless photos and videos will sync here live.",
+                    text = if (isAdmin) {
+                        "Upload photos or videos from Admin Studio and they will appear here live."
+                    } else {
+                        "Your photographer hasn't uploaded to this folder yet. New deliveries appear here automatically."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
                 if (isAdmin) {
                     Spacer(Modifier.height(4.dp))
                     MagneticActionButton(
-                        text = "Open Admin Uploader",
+                        text = "Open Admin Studio to Upload",
+                        icon = Icons.Rounded.PhotoLibrary,
+                        containerColor = if (studioColors.isDark) DiyaGold else SindoorCrimson,
+                        contentColor = if (studioColors.isDark) Color(0xFF1A070B) else Color(0xFFFFFBF4),
+                        borderColor = DiyaGold.copy(alpha = 0.6f),
                         onClick = onOpenAdmin,
                         testTagName = "empty_open_admin_button"
                     )

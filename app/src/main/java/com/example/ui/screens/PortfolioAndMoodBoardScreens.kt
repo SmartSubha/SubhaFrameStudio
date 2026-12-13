@@ -592,8 +592,6 @@ fun LosslessVideoPlayerDialog(
         isLoading = false
     }
 
-    val unlockPrice = if (photo.priceInr > 0) photo.priceInr else studioConfig.pricePerPhoto
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -673,17 +671,17 @@ fun LosslessVideoPlayerDialog(
             ) {
                 if (!photo.allowDownload) {
                     MagneticActionButton(
-                        text = "Pay ₹$unlockPrice to Smart Subha To Download This",
+                        text = "Downloads Off • Request Access",
                         containerColor = Color(0xFF2B2418),
                         contentColor = Color(0xFFF9F2E4),
                         borderColor = ChampagneGold,
-                        testTagName = "video_pay_unlock_button",
+                        testTagName = "video_request_access_button",
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onRequestUnlock
                     )
                     if (isSuperAdminBypass) {
                         MagneticActionButton(
-                            text = "Admin: Download Lossless Video Free",
+                            text = "Admin: Download Lossless Video",
                             icon = Icons.Rounded.Download,
                             containerColor = DeepNavyTeal,
                             contentColor = Color.White,

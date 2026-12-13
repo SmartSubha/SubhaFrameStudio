@@ -9,12 +9,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AdminExperienceMode
 import com.example.data.AlbumSubmission
+import com.example.data.DownloadProgressState
 import com.example.data.EditRequest
 import com.example.data.EmailNotificationLog
+import com.example.data.NotificationTargetScope
 import com.example.data.PhotoFavorite
 import com.example.data.PhotoVisibility
 import com.example.data.StudioConfig
 import com.example.data.StudioConstants
+import com.example.data.StudioNotification
 import com.example.data.StudioToastEvent
 import com.example.data.SubhaFrameRepository
 import com.example.data.UnlockRequest
@@ -27,6 +30,7 @@ import com.example.util.LosslessDownloadManager
 import com.example.util.NetworkStatusMonitor
 import com.example.util.SessionStateStore
 import com.example.util.SoundNotificationEngine
+import com.example.util.StudioSystemNotifier
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +82,12 @@ class StudioViewModel(
     private val _busyMessage = MutableStateFlow<String?>(null)
     val busyMessage: StateFlow<String?> = _busyMessage.asStateFlow()
 
+    private val _downloadProgress = MutableStateFlow<DownloadProgressState?>(null)
+    val downloadProgress: StateFlow<DownloadProgressState?> = _downloadProgress.asStateFlow()
+
+    private val _unreadNotificationCount = MutableStateFlow(0)
+    val unreadNotificationCount: StateFlow<Int> = _unreadNotificationCount.asStateFlow()
+
     private val _loginGpsChecked = MutableStateFlow(isSuperAdmin)
     val loginGpsChecked: StateFlow<Boolean> = _loginGpsChecked.asStateFlow()
 
@@ -91,6 +101,7 @@ class StudioViewModel(
     private var initialPhotoIdsSeen: Set<String>? = null
     private var approvedUnlockIdsSeen: Set<String>? = null
     private var resolvedEditIdsSeen: Set<String>? = null
+    private var studioNotificationIdsSeen: Set<String>? = null
 
     private fun <T> observeSafe(
         flow: kotlinx.coroutines.flow.Flow<T>,
@@ -145,6 +156,12 @@ class StudioViewModel(
         "email_notifications"
     )
 
+    val studioNotifications: StateFlow<List<StudioNotification>> = observeSafe(
+        repository.observeStudioNotifications(currentUserId, isSuperAdmin),
+        emptyList(),
+        "studio_notifications"
+    )
+
     init {
         viewModelScope.launch {
             try {
@@ -177,21 +194,53 @@ class StudioViewModel(
     }
 
     private fun watchLiveNotifications() {
+        StudioSystemNotifier.ensureChannel(appContext)
         viewModelScope.launch {
             photos.collect { list ->
                 val currentIds = list.map { it.id }.toSet()
                 val prev = initialPhotoIdsSeen
                 if (prev == null) {
-                    if (list.isNotEmpty()) initialPhotoIdsSeen = currentIds
+                    initialPhotoIdsSeen = currentIds
                 } else {
                     val added = currentIds - prev
                     if (added.isNotEmpty()) {
-                        emitToast(
-                            title = "New Gallery Delivery",
-                            subtitle = "${added.size} fresh lossless media item${if (added.size > 1) "s" else ""} synced live."
-                        )
+                        val title = "New Studio Delivery"
+                        val body = "${added.size} fresh lossless media item${if (added.size > 1) "s" else ""} added to your vault."
+                        emitToast(title = title, subtitle = body)
+                        StudioSystemNotifier.showStudioNotification(appContext, title, body)
                     }
                     initialPhotoIdsSeen = currentIds
+                }
+            }
+        }
+        viewModelScope.launch {
+            studioNotifications.collect { list ->
+                val currentIds = list.map { it.id }.toSet()
+                val prev = studioNotificationIdsSeen
+                if (prev == null) {
+                    studioNotificationIdsSeen = currentIds
+                    if (!isSuperAdmin && list.isNotEmpty()) {
+                        _unreadNotificationCount.value = list.size.coerceAtMost(9)
+                    }
+                } else {
+                    val addedIds = currentIds - prev
+                    if (addedIds.isNotEmpty()) {
+                        val newest = list.firstOrNull { it.id in addedIds }
+                        if (newest != null && newest.senderUid != currentUserId) {
+                            _unreadNotificationCount.value = _unreadNotificationCount.value + addedIds.size
+                            emitToast(
+                                title = newest.title,
+                                subtitle = newest.message
+                            )
+                            StudioSystemNotifier.showStudioNotification(
+                                context = appContext,
+                                title = newest.title,
+                                body = newest.message,
+                                isUrgent = newest.priority == "URGENT"
+                            )
+                        }
+                    }
+                    studioNotificationIdsSeen = currentIds
                 }
             }
         }
@@ -204,10 +253,10 @@ class StudioViewModel(
                 } else {
                     val newlyApproved = approvedIds - prev
                     if (newlyApproved.isNotEmpty()) {
-                        emitToast(
-                            title = "Original Download Unlocked",
-                            subtitle = "Payment approved — lossless download is now active."
-                        )
+                        val title = "Download Enabled"
+                        val body = "Download access is now ON — ready to save losslessly to your device."
+                        emitToast(title = title, subtitle = body)
+                        StudioSystemNotifier.showStudioNotification(appContext, title, body)
                     }
                     approvedUnlockIdsSeen = approvedIds
                 }
@@ -222,15 +271,19 @@ class StudioViewModel(
                 } else {
                     val newlyResolved = resolvedIds - prev
                     if (newlyResolved.isNotEmpty()) {
-                        emitToast(
-                            title = "Retouching Complete",
-                            subtitle = "Before / After comparison slider is ready in your vault."
-                        )
+                        val title = "Retouching Complete"
+                        val body = "Before / After comparison slider is ready in your vault."
+                        emitToast(title = title, subtitle = body)
+                        StudioSystemNotifier.showStudioNotification(appContext, title, body)
                     }
                     resolvedEditIdsSeen = resolvedIds
                 }
             }
         }
+    }
+
+    fun markNotificationsRead() {
+        _unreadNotificationCount.value = 0
     }
 
     fun emitToast(title: String, subtitle: String, playChime: Boolean = true) {
@@ -265,7 +318,7 @@ class StudioViewModel(
                 subtitle = if (mode == AdminExperienceMode.ADMIN_COMMAND) {
                     "Full studio analytics, Pro Color Studio & approval queue"
                 } else {
-                    "Client preview active with Admin Free Download bypass"
+                    "Client preview active with Admin Direct Download bypass"
                 },
                 playChime = false
             )
@@ -308,9 +361,13 @@ class StudioViewModel(
 
     suspend fun loadOriginalBitmapForEditor(context: Context, photo: VaultPhoto): Bitmap? =
         withContext(Dispatchers.IO) {
-            val bytes = LosslessDownloadManager.fetchOriginalBytes(context, photo) { blobId, chunks ->
-                repository.loadReassembledBlobBytes(blobId, chunks)
-            } ?: return@withContext null
+            val bytes = LosslessDownloadManager.fetchOriginalBytes(
+                context = context,
+                photo = photo,
+                loadReassembledBytes = { blobId, chunks, onProgress ->
+                    repository.loadReassembledBlobBytes(blobId, chunks, onProgress)
+                }
+            ) ?: return@withContext null
             try {
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
@@ -334,8 +391,8 @@ class StudioViewModel(
         }
 
     suspend fun resolveCachedVideoFile(context: Context, photo: VaultPhoto): File? =
-        LosslessDownloadManager.resolveCachedVideoFile(context, photo) { blobId, chunks ->
-            repository.loadReassembledBlobBytes(blobId, chunks)
+        LosslessDownloadManager.resolveCachedVideoFile(context, photo) { blobId, chunks, onProgress ->
+            repository.loadReassembledBlobBytes(blobId, chunks, onProgress)
         }
 
     fun setOnlinePresence(online: Boolean) {
@@ -468,9 +525,13 @@ class StudioViewModel(
                 notes = notes,
                 selectedPhotos = selectedPhotos
             ) { photo ->
-                val bytes = LosslessDownloadManager.fetchOriginalBytes(context, photo) { blobId, chunks ->
-                    repository.loadReassembledBlobBytes(blobId, chunks)
-                }
+                val bytes = LosslessDownloadManager.fetchOriginalBytes(
+                    context = context,
+                    photo = photo,
+                    loadReassembledBytes = { blobId, chunks, onProgress ->
+                        repository.loadReassembledBlobBytes(blobId, chunks, onProgress)
+                    }
+                )
                 if (bytes != null && !photo.isVideoAsset()) {
                     val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
@@ -485,25 +546,22 @@ class StudioViewModel(
         }
     }
 
-    fun submitUnlockRequest(photo: VaultPhoto, transactionId: String, onSuccess: () -> Unit) {
+    fun requestDownloadAccess(photo: VaultPhoto) {
         val profile = userProfile.value
         val clientName = profile?.displayName?.ifBlank { currentUserName } ?: currentUserName
-        val price = if (photo.priceInr > 0) photo.priceInr else studioConfig.value.pricePerPhoto
         viewModelScope.launch {
-            _busyMessage.value = "Submitting Razorpay / UPI payment verification..."
-            val res = repository.submitUnlockRequest(
+            val res = repository.submitDownloadAccessRequest(
                 photo = photo,
                 clientName = clientName,
-                clientEmail = currentUserEmail,
-                amountInr = price,
-                transactionId = transactionId
+                clientEmail = currentUserEmail
             )
-            _busyMessage.value = null
             res.onSuccess {
-                emitToast("Unlock Request Sent", "Smart Subha will verify TXN $transactionId shortly.")
-                onSuccess()
+                emitToast(
+                    title = "Access Requested",
+                    subtitle = "Smart Subha has been notified to enable download for \"${photo.title}\"."
+                )
             }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "Invalid Transaction ID"
+                _errorBanner.value = it.localizedMessage ?: "Unable to request download access"
             }
         }
     }
@@ -525,39 +583,38 @@ class StudioViewModel(
 
     fun downloadSingleOriginal(context: Context, photo: VaultPhoto) {
         viewModelScope.launch {
-            _busyMessage.value = if (photo.isVideoAsset()) {
-                "Saving 100% lossless video..."
-            } else {
-                "Saving 100% lossless original..."
-            }
-            val res = LosslessDownloadManager.downloadSingleOriginal(context, photo) { blobId, chunks ->
-                repository.loadReassembledBlobBytes(blobId, chunks)
-            }
-            _busyMessage.value = null
-            res.onSuccess { fileName ->
-                emitToast("Lossless Original Saved", "Downloads/SubhaFrameStudio/$fileName")
+            _downloadProgress.value = DownloadProgressState(
+                photoId = photo.id,
+                title = photo.title.ifBlank { "Studio Master" },
+                progress = 0.05f,
+                statusLabel = "Preparing real-time lossless download..."
+            )
+            val res = LosslessDownloadManager.downloadSingleOriginal(
+                context = context,
+                photo = photo,
+                loadReassembledBytes = { blobId, chunks, onChunkProgress ->
+                    repository.loadReassembledBlobBytes(blobId, chunks, onChunkProgress)
+                },
+                onProgress = { progress, status ->
+                    _downloadProgress.value = DownloadProgressState(
+                        photoId = photo.id,
+                        title = photo.title.ifBlank { "Studio Master" },
+                        progress = progress,
+                        statusLabel = status
+                    )
+                }
+            )
+            _downloadProgress.value = null
+            res.onSuccess { savedPath ->
+                val title = if (photo.isVideoAsset()) "Video Saved to Device" else "Saved to Photos Gallery"
+                emitToast(title, savedPath)
+                StudioSystemNotifier.showStudioNotification(
+                    context = appContext,
+                    title = title,
+                    body = "${photo.title} saved losslessly at $savedPath"
+                )
             }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "Download failed"
-            }
-        }
-    }
-
-    fun downloadVaultZip(context: Context, visiblePhotos: List<VaultPhoto>) {
-        val unlocked = if (isSuperAdmin) visiblePhotos else visiblePhotos.filter { it.allowDownload }
-        if (unlocked.isEmpty()) {
-            _errorBanner.value = "No unlocked media available for ZIP export. Unlock items first."
-            return
-        }
-        viewModelScope.launch {
-            _busyMessage.value = "Packaging ${unlocked.size} lossless originals into ZIP..."
-            val res = LosslessDownloadManager.downloadVaultZip(context, unlocked) { blobId, chunks ->
-                repository.loadReassembledBlobBytes(blobId, chunks)
-            }
-            _busyMessage.value = null
-            res.onSuccess { (fileName, count) ->
-                emitToast("Lossless ZIP Ready", "$count items bundled in Downloads/$fileName")
-            }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "ZIP export failed"
+                _errorBanner.value = it.localizedMessage ?: "Real-time download failed"
             }
         }
     }
@@ -566,9 +623,7 @@ class StudioViewModel(
 
     fun saveStudioConfig(updated: StudioConfig) {
         viewModelScope.launch {
-            _busyMessage.value = "Syncing studio settings globally..."
             val res = repository.saveStudioConfig(updated)
-            _busyMessage.value = null
             res.onSuccess {
                 emitToast("Studio Config Synced", "Watermark & settings updated live for all clients.")
             }.onFailure {
@@ -609,7 +664,6 @@ class StudioViewModel(
         if (uris.isEmpty()) return
         viewModelScope.launch {
             var uploaded = 0
-            val price = studioConfig.value.pricePerPhoto
             uris.forEachIndexed { index, uri ->
                 _busyMessage.value = "Uploading lossless item ${index + 1} of ${uris.size}..."
                 val processed = ExifAndImageProcessor.processLosslessMedia(
@@ -623,7 +677,7 @@ class StudioViewModel(
                     visibility = visibility,
                     assignedUids = assignedUids,
                     lockDownload = lockDownload,
-                    priceInr = price,
+                    priceInr = 0L,
                     proofingMode = proofingMode
                 )
                 if (res.isSuccess) uploaded++
@@ -660,7 +714,7 @@ class StudioViewModel(
                 visibility = visibility,
                 assignedUids = assignedUids,
                 lockDownload = lockDownload,
-                priceInr = studioConfig.value.pricePerPhoto
+                priceInr = 0L
             )
             _busyMessage.value = null
             res.onSuccess {
@@ -688,20 +742,25 @@ class StudioViewModel(
 
     fun saveGradedPhotoToDownloads(context: Context, photoTitle: String, gradedBytes: ByteArray) {
         viewModelScope.launch {
-            _busyMessage.value = "Exporting lossless color-graded JPEG..."
+            _busyMessage.value = "Saving color-graded master to Device Gallery..."
             val safe = photoTitle.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(36)
             val fileName = "SubhaFrame_ProGrade_${safe}_${System.currentTimeMillis() % 10000}.jpg"
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    LosslessDownloadManager.saveBytesToDownloads(context, fileName, "image/jpeg", gradedBytes)
-                    fileName
+                    LosslessDownloadManager.saveMediaToDeviceGallery(
+                        context = context,
+                        fileName = fileName,
+                        mimeType = "image/jpeg",
+                        isVideo = false,
+                        bytes = gradedBytes
+                    )
                 }
             }
             _busyMessage.value = null
-            result.onSuccess {
-                emitToast("Graded Master Exported", "Saved to Downloads/SubhaFrameStudio/$it")
+            result.onSuccess { savedPath ->
+                emitToast("Graded Master Saved", savedPath)
             }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "Failed to export graded photo"
+                _errorBanner.value = it.localizedMessage ?: "Failed to save graded photo"
             }
         }
     }
@@ -711,12 +770,12 @@ class StudioViewModel(
             val res = repository.togglePhotoDownloadLock(photo.id, !photo.allowDownload)
             res.onSuccess {
                 emitToast(
-                    title = if (!photo.allowDownload) "Item Unlocked" else "Download Locked",
+                    title = if (!photo.allowDownload) "Download Turned ON" else "Download Turned OFF",
                     subtitle = photo.title,
                     playChime = false
                 )
             }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "Could not toggle lock"
+                _errorBanner.value = it.localizedMessage ?: "Could not toggle download setting"
             }
         }
     }
@@ -747,16 +806,14 @@ class StudioViewModel(
 
     fun reviewUnlockRequest(request: UnlockRequest, approve: Boolean) {
         viewModelScope.launch {
-            _busyMessage.value = if (approve) "Approving unlock..." else "Rejecting request..."
             val res = repository.reviewUnlockRequest(request, approve)
-            _busyMessage.value = null
             res.onSuccess {
                 emitToast(
-                    title = if (approve) "Unlock Approved (₹${request.amountInr})" else "Request Rejected",
+                    title = if (approve) "Download Enabled" else "Request Declined",
                     subtitle = "${request.clientName} • ${request.photoTitle}"
                 )
             }.onFailure {
-                _errorBanner.value = it.localizedMessage ?: "Unable to process unlock request"
+                _errorBanner.value = it.localizedMessage ?: "Unable to process download request"
             }
         }
     }
@@ -783,6 +840,52 @@ class StudioViewModel(
                 emitToast("Edit Request Resolved", "${request.clientName} notified with Before / After update.")
             }.onFailure {
                 _errorBanner.value = it.localizedMessage ?: "Failed to resolve edit request"
+            }
+        }
+    }
+
+    fun sendStudioNotification(
+        title: String,
+        message: String,
+        scope: NotificationTargetScope,
+        targetUids: List<String>,
+        isUrgent: Boolean,
+        onSuccess: () -> Unit
+    ) {
+        val sender = userProfile.value?.displayName?.ifBlank { StudioConstants.BRAND_TRADEMARK }
+            ?: StudioConstants.BRAND_TRADEMARK
+        viewModelScope.launch {
+            _busyMessage.value = "Sending live studio notification..."
+            val res = repository.sendStudioNotification(
+                title = title,
+                message = message,
+                targetScope = scope,
+                targetUids = targetUids,
+                senderName = sender,
+                isUrgent = isUrgent
+            )
+            _busyMessage.value = null
+            res.onSuccess {
+                val audience = when (scope) {
+                    NotificationTargetScope.ALL -> "all users"
+                    NotificationTargetScope.SPECIFIC -> "selected client"
+                    NotificationTargetScope.MULTI -> "${targetUids.size} selected clients"
+                }
+                emitToast("Notification Pushed Live", "Delivered in real time to $audience.")
+                onSuccess()
+            }.onFailure {
+                _errorBanner.value = it.localizedMessage ?: "Failed to send studio notification"
+            }
+        }
+    }
+
+    fun deleteStudioNotification(notification: StudioNotification) {
+        viewModelScope.launch {
+            val res = repository.deleteStudioNotification(notification.id)
+            res.onSuccess {
+                emitToast("Notification Removed", notification.title, playChime = false)
+            }.onFailure {
+                _errorBanner.value = it.localizedMessage ?: "Could not delete notification"
             }
         }
     }

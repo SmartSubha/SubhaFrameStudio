@@ -40,12 +40,17 @@ object StudioConstants {
     }
 
     @DrawableRes
-    fun resolveBundledDrawable(imageSource: String): Int? = when (imageSource) {
-        "res:img_showcase_portrait" -> R.drawable.img_showcase_portrait_1797145325529
-        "res:img_showcase_couple_after" -> R.drawable.img_showcase_couple_after_1797145325138
-        "res:img_showcase_couple_before" -> R.drawable.img_showcase_couple_before_1797145327411
-        "res:img_showcase_ceremony" -> R.drawable.img_showcase_ceremony_1797145326996
-        else -> null
+    fun resolveBundledDrawable(imageSource: String): Int? = null
+}
+
+enum class NotificationTargetScope(val wireValue: String, val label: String) {
+    ALL("ALL", "All Users"),
+    SPECIFIC("SPECIFIC", "Specific Client"),
+    MULTI("MULTI", "Selected Clients");
+
+    companion object {
+        fun fromWire(raw: String?): NotificationTargetScope =
+            entries.firstOrNull { it.wireValue == raw } ?: ALL
     }
 }
 
@@ -227,6 +232,28 @@ data class EmailNotificationLog(
     val subject: String = "",
     val status: String = "QUEUED",
     @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class StudioNotification(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val targetScope: String = "ALL",
+    val targetUids: List<String> = emptyList(),
+    val broadcastAll: Boolean = true,
+    val senderName: String = StudioConstants.BRAND_TRADEMARK,
+    val senderUid: String = "",
+    val priority: String = "NORMAL",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class DownloadProgressState(
+    val photoId: String,
+    val title: String,
+    val progress: Float,
+    val statusLabel: String
 )
 
 data class StudioToastEvent(
