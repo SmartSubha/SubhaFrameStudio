@@ -660,7 +660,12 @@ class SubhaFrameRepository(
         assignedUids: List<String>,
         lockDownload: Boolean,
         priceInr: Long,
-        proofingMode: Boolean
+        proofingMode: Boolean,
+        customTitle: String = "",
+        description: String = "",
+        shootInfo: String = "",
+        customTags: String = "",
+        onChunkProgress: (Float) -> Unit = {}
     ): Result<Unit> {
         val photoId = "${if (processed.mediaType == "VIDEO") "video" else "photo"}_${UUID.randomUUID().toString().replace("-", "").take(14)}"
         return try {
@@ -673,11 +678,13 @@ class SubhaFrameRepository(
                 else -> "Portraits"
             }
 
-            // Write thumbnail + lossless binary chunks in parallel windows for low-latency uploads
+            // Write thumbnail + lossless binary chunks in parallel windows with live progress callbacks
             val thumbBlobId = "${photoId}_thumb"
             blobMemoryCache.put(thumbBlobId, processed.thumbnailBase64)
             val chunks = processed.originalChunksBase64
             val variantName = if (processed.mediaType == "VIDEO") "VIDEO_CHUNK" else "ORIGINAL"
+            val totalOps = (chunks.size + 1).coerceAtLeast(1)
+            val completedOps = AtomicInteger(0)
 
             coroutineScope {
                 val thumbTask = async(Dispatchers.IO) {
@@ -693,6 +700,8 @@ class SubhaFrameRepository(
                             "createdAt" to FieldValue.serverTimestamp()
                         )
                     ).await()
+                    val done = completedOps.incrementAndGet()
+                    onChunkProgress((done.toFloat() / totalOps.toFloat()).coerceIn(0f, 0.95f))
                 }
                 val indexedChunks = chunks.withIndex().toList()
                 for (window in indexedChunks.chunked(6)) {
@@ -712,6 +721,8 @@ class SubhaFrameRepository(
                                     "createdAt" to FieldValue.serverTimestamp()
                                 )
                             ).await()
+                            val done = completedOps.incrementAndGet()
+                            onChunkProgress((done.toFloat() / totalOps.toFloat()).coerceIn(0f, 0.95f))
                         }
                     }.awaitAll()
                 }
@@ -725,8 +736,13 @@ class SubhaFrameRepository(
                 LocalVaultCache.saveCachedMedia(ctx, "${photoId}_${firstSource.hashCode()}", processed.rawOriginalBytes, ext)
             }
 
+            val resolvedTitle = customTitle.trim().ifBlank { processed.title.ifBlank { "Studio Delivery" } }.take(120)
+            val cleanDesc = description.trim().take(1000)
+            val cleanInfo = shootInfo.trim().take(240)
+            val cleanTags = customTags.trim().take(160)
+
             val photoPayload = mutableMapOf<String, Any>(
-                "title" to processed.title.ifBlank { "Studio Delivery" }.take(120),
+                "title" to resolvedTitle,
                 "folder" to safeFolder,
                 "mediaType" to processed.mediaType,
                 "mimeType" to processed.mimeType,
@@ -752,11 +768,15 @@ class SubhaFrameRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (cleanDesc.isNotBlank()) photoPayload["description"] = cleanDesc
+            if (cleanInfo.isNotBlank()) photoPayload["shootInfo"] = cleanInfo
+            if (cleanTags.isNotBlank()) photoPayload["customTags"] = cleanTags
             if (processed.videoDurationLabel.isNotBlank()) {
                 photoPayload["videoDurationLabel"] = processed.videoDurationLabel
             }
 
             db.collection("photos").document(photoId).set(photoPayload).await()
+            onChunkProgress(1f)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -774,7 +794,10 @@ class SubhaFrameRepository(
         visibility: PhotoVisibility,
         assignedUids: List<String>,
         lockDownload: Boolean,
-        priceInr: Long
+        priceInr: Long,
+        description: String = "",
+        shootInfo: String = "",
+        customTags: String = ""
     ): Result<Unit> {
         val photoId = "cloud_${UUID.randomUUID().toString().replace("-", "").take(14)}"
         return try {
@@ -786,6 +809,9 @@ class SubhaFrameRepository(
             val publicAccess = visibility == PhotoVisibility.PUBLIC
             val safeAssigned = if (publicAccess) emptyList() else assignedUids.distinct().take(100)
             val safeFolder = if (isVideo) "Videos" else if (folder in StudioConstants.FOLDERS) folder else "Portraits"
+            val cleanDesc = description.trim().take(1000)
+            val cleanInfo = shootInfo.trim().take(240)
+            val cleanTags = customTags.trim().take(160)
 
             val payload = mutableMapOf<String, Any>(
                 "title" to title.trim().ifBlank { if (isVideo) "4K Studio Film" else "Ultra-HD Master" }.take(120),
@@ -813,6 +839,9 @@ class SubhaFrameRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (cleanDesc.isNotBlank()) payload["description"] = cleanDesc
+            if (cleanInfo.isNotBlank()) payload["shootInfo"] = cleanInfo
+            if (cleanTags.isNotBlank()) payload["customTags"] = cleanTags
             if (isVideo) {
                 payload["videoDurationLabel"] = "4K UHD"
             }

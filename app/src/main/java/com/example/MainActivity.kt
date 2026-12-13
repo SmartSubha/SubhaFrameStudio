@@ -185,6 +185,7 @@ private fun AuthenticatedStudioShell(
     val studioNotifications by viewModel.studioNotifications.collectAsStateWithLifecycle()
     val unreadNotificationCount by viewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
+    val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
     val adminMode by viewModel.adminMode.collectAsStateWithLifecycle()
     val selectedFolderTab by viewModel.selectedFolderTab.collectAsStateWithLifecycle()
     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
@@ -334,6 +335,7 @@ private fun AuthenticatedStudioShell(
                                 editRequests = editRequests,
                                 emailNotifications = emailNotifications,
                                 studioNotifications = studioNotifications,
+                                uploadProgress = uploadProgress,
                                 userProfile = userProfile,
                                 isDarkTheme = isDarkTheme,
                                 isOnline = isOnline,
@@ -355,12 +357,13 @@ private fun AuthenticatedStudioShell(
                                 onUploadCustomWatermarkPng = { uri ->
                                     viewModel.uploadCustomWatermarkPng(context, uri)
                                 },
-                                onBulkUploadMedia = { uris, folder, vis, uids, lock, proof ->
-                                    viewModel.uploadBulkMedia(context, uris, folder, vis, uids, lock, proof)
+                                onBulkUploadMedia = { uris, metadata ->
+                                    viewModel.uploadBulkMedia(context, uris, metadata)
                                 },
-                                onUploadExternalMediaLink = { title, url, isVid, folder, vis, uids, lock, onDone ->
-                                    viewModel.uploadExternalMediaLink(title, url, isVid, folder, vis, uids, lock, onDone)
+                                onUploadExternalMediaLink = { title, url, isVid, metadata, onDone ->
+                                    viewModel.uploadExternalMediaLink(title, url, isVid, metadata, onDone)
                                 },
+                                onDismissUploadProgress = { viewModel.dismissUploadProgress() },
                                 onOpenProEditor = { target -> proEditorPhoto = target },
                                 onTogglePhotoLock = { viewModel.togglePhotoLock(it) },
                                 onDeletePhoto = { viewModel.deletePhoto(it) },

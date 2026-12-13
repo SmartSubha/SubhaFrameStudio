@@ -561,6 +561,7 @@ fun AlbumMoodBoardSection(
 /**
  * Fullscreen Lossless Client Video Player supporting multi-chunk cached videos & 4K HTTPS URLs.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LosslessVideoPlayerDialog(
     photo: VaultPhoto,
@@ -669,6 +670,66 @@ fun LosslessVideoPlayerDialog(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (photo.shootInfo.isNotBlank() || photo.description.isNotBlank() || photo.customTags.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF111115),
+                        border = BorderStroke(1.dp, Color(0xFF25252E)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("video_custom_metadata_card")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            if (photo.shootInfo.isNotBlank()) {
+                                Text(
+                                    text = photo.shootInfo,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (photo.description.isNotBlank()) {
+                                Text(
+                                    text = photo.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (photo.customTags.isNotBlank()) {
+                                val tags = remember(photo.customTags) {
+                                    photo.customTags.split(",", "|", "\n").map { it.trim() }.filter { it.isNotBlank() }
+                                }
+                                if (tags.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        tags.forEach { tag ->
+                                            Surface(
+                                                shape = RoundedCornerShape(50.dp),
+                                                color = Color(0xFF1B1B22),
+                                                border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f))
+                                            ) {
+                                                Text(
+                                                    text = tag,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ChampagneGold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (!photo.allowDownload) {
                     MagneticActionButton(
                         text = "Downloads Off • Request Access",

@@ -1,0 +1,17 @@
+{
+  "name": "SubhaFrame Studio",
+  "short_name": "SubhaFrame",
+  "description": "High Quality Photo & Lossless Video Delivery by SMART SUBHA ®",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08080A",
+  "theme_color": "#08080A",
+  "icons": [
+    {
+      "src": "/subhaframe-logo-circle.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

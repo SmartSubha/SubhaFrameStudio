@@ -55,6 +55,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -91,6 +92,8 @@ import com.example.data.StudioConfig
 import com.example.data.StudioConstants
 import com.example.data.StudioNotification
 import com.example.data.UnlockRequest
+import com.example.data.UploadMetadataConfig
+import com.example.data.UploadProgressState
 import com.example.data.UserProfile
 import com.example.data.VaultPhoto
 import com.example.ui.components.FloatingGlassCard
@@ -506,15 +509,24 @@ internal fun AdminUploadAndWatermarkTab(
     studioConfig: StudioConfig,
     photos: List<VaultPhoto>,
     nonAdminClients: List<UserProfile>,
+    uploadProgress: UploadProgressState?,
     loadBlobBase64: suspend (String) -> String?,
-    onLaunchPhotoPicker: (folder: String, vis: PhotoVisibility, uids: List<String>, lockDownload: Boolean, proofing: Boolean) -> Unit,
-    onLaunchVideoPicker: (folder: String, vis: PhotoVisibility, uids: List<String>, lockDownload: Boolean, proofing: Boolean) -> Unit,
-    onUploadExternalMediaLink: (title: String, url: String, isVideo: Boolean, folder: String, vis: PhotoVisibility, uids: List<String>, lock: Boolean, onDone: () -> Unit) -> Unit,
+    onLaunchPhotoPicker: (UploadMetadataConfig) -> Unit,
+    onLaunchVideoPicker: (UploadMetadataConfig) -> Unit,
+    onUploadExternalMediaLink: (title: String, url: String, isVideo: Boolean, metadata: UploadMetadataConfig, onDone: () -> Unit) -> Unit,
+    onDismissUploadProgress: () -> Unit,
+    onOpenVaultAfterUpload: () -> Unit,
     onSaveWatermarkConfig: (StudioConfig) -> Unit,
     onLaunchWatermarkPngPicker: () -> Unit
 ) {
     val studioColors = LocalStudioColors.current
     var subMode by remember { mutableStateOf(0) } // 0 = Upload Files, 1 = Watermark Studio
+
+    // Custom upload metadata inputs
+    var customTitleInput by remember { mutableStateOf("") }
+    var shootInfoInput by remember { mutableStateOf("") }
+    var descriptionInput by remember { mutableStateOf("") }
+    var customTagsInput by remember { mutableStateOf("") }
 
     var selectedFolder by remember { mutableStateOf("Portraits") }
     var visibilityMode by remember { mutableStateOf(PhotoVisibility.PUBLIC) }
@@ -523,7 +535,6 @@ internal fun AdminUploadAndWatermarkTab(
     var proofingOnUpload by remember { mutableStateOf(true) }
 
     var showCloudLinkForm by remember { mutableStateOf(false) }
-    var cloudTitleInput by remember { mutableStateOf("") }
     var cloudUrlInput by remember { mutableStateOf("") }
     var cloudIsVideo by remember { mutableStateOf(true) }
 
@@ -533,10 +544,36 @@ internal fun AdminUploadAndWatermarkTab(
     var wmOpacity by remember(studioConfig.watermarkOpacity) { mutableStateOf(studioConfig.watermarkOpacity.toFloat()) }
     var wmProofing by remember(studioConfig.proofingMode) { mutableStateOf(studioConfig.proofingMode) }
 
+    fun buildCurrentMetadata(): UploadMetadataConfig = UploadMetadataConfig(
+        customTitle = customTitleInput.trim(),
+        description = descriptionInput.trim(),
+        shootInfo = shootInfoInput.trim(),
+        customTags = customTagsInput.trim(),
+        folder = selectedFolder,
+        visibility = visibilityMode,
+        assignedUids = if (visibilityMode == PhotoVisibility.PUBLIC) emptyList() else selectedClientUids.toList(),
+        lockDownload = !allowDownloadOnUpload,
+        proofingMode = proofingOnUpload
+    )
+
+    val isUploadingActive = uploadProgress != null && !uploadProgress.isFinished
+    val audienceReady = visibilityMode == PhotoVisibility.PUBLIC || selectedClientUids.isNotEmpty()
+    val audienceSummary = when (visibilityMode) {
+        PhotoVisibility.PUBLIC -> "All Users"
+        PhotoVisibility.SINGLE_CLIENT -> {
+            val uid = selectedClientUids.firstOrNull()
+            val c = nonAdminClients.firstOrNull { it.uid == uid }
+            c?.displayName?.ifBlank { c.email.substringBefore("@") } ?: "Select 1 Client"
+        }
+        PhotoVisibility.MULTI_CLIENT -> {
+            if (selectedClientUids.isEmpty()) "Select Clients" else "${selectedClientUids.size} Clients"
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Clean 2-Tab Sub-Switcher (Upload Files | Watermark)
         SegmentedPillRow(
-            options = listOf("Upload Files", "Watermark"),
+            options = listOf("Upload Media", "Watermark"),
             selectedIndex = subMode,
             onSelect = { subMode = it },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -548,169 +585,214 @@ internal fun AdminUploadAndWatermarkTab(
             modifier = Modifier.weight(1f)
         ) {
             if (subMode == 0) {
-                // Step 1: Pick Photos or Videos Right at the Top (Zero Friction!)
-                item(key = "upload_pickers") {
+                // Live Upload Progress Tracker Card (always visible at top during & after upload!)
+                if (uploadProgress != null) {
+                    item(key = "live_upload_progress_card") {
+                        val accent = if (uploadProgress.isFinished && uploadProgress.failedFiles == 0) {
+                            studioColors.liveGreen
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                        FloatingGlassCard(
+                            cornerRadius = 20.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("live_upload_progress_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50.dp),
+                                        color = if (uploadProgress.isFinished) studioColors.liveGreenContainer else MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accent)
+                                            )
+                                            Text(
+                                                text = if (uploadProgress.isFinished) {
+                                                    "DONE  •  ${uploadProgress.completedFiles}/${uploadProgress.totalFiles} UPLOADED"
+                                                } else {
+                                                    "LIVE  •  ${uploadProgress.completedFiles}/${uploadProgress.totalFiles} UPLOADED"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = accent
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        text = "${(uploadProgress.overallProgress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                }
+
+                                LinearProgressIndicator(
+                                    progress = { uploadProgress.overallProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(50.dp)),
+                                    color = accent,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+
+                                Text(
+                                    text = uploadProgress.currentFileName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = uploadProgress.statusLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                if (uploadProgress.isFinished) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        MagneticActionButton(
+                                            text = "Open Vault →",
+                                            icon = Icons.Rounded.PhotoLibrary,
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            testTagName = "upload_done_open_vault",
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                onDismissUploadProgress()
+                                                onOpenVaultAfterUpload()
+                                            }
+                                        )
+                                        Surface(
+                                            onClick = onDismissUploadProgress,
+                                            shape = RoundedCornerShape(50.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Text(
+                                                text = "Dismiss",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Step 1: Custom Data (Title / Name, Shoot Info, Description & Others)
+                item(key = "upload_custom_metadata") {
                     FloatingGlassCard(cornerRadius = 20.dp) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
                         ) {
-                            Text("1. Select Media to Upload", style = MaterialTheme.typography.titleMedium)
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Surface(
-                                    onClick = {
-                                        onLaunchPhotoPicker(
-                                            selectedFolder,
-                                            visibilityMode,
-                                            selectedClientUids.toList(),
-                                            !allowDownloadOnUpload,
-                                            proofingOnUpload
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("bulk_uploader_button")
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.padding(vertical = 18.dp, horizontal = 10.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.CloudUpload,
-                                            contentDescription = "Upload Photos",
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                        Text(
-                                            text = "Upload Photos",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                        Text(
-                                            text = "100% LOSSLESS",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    onClick = {
-                                        onLaunchVideoPicker(
-                                            selectedFolder,
-                                            visibilityMode,
-                                            selectedClientUids.toList(),
-                                            !allowDownloadOnUpload,
-                                            proofingOnUpload
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    border = BorderStroke(1.dp, studioColors.goldAccent.copy(alpha = 0.6f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("bulk_video_uploader_button")
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.padding(vertical = 18.dp, horizontal = 10.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Videocam,
-                                            contentDescription = "Upload Videos",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                        Text(
-                                            text = "Upload Videos",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                        Text(
-                                            text = "Original quality",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Collapsible Unlimited Cloud Link
-                            Surface(
-                                onClick = { showCloudLinkForm = !showCloudLinkForm },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("toggle_cloud_url_button")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("1. Custom Details", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        text = if (showCloudLinkForm) "Hide 4K / RAW Cloud URL" else "Or link a 4K Video / RAW URL",
-                                        style = MaterialTheme.typography.labelLarge
+                                        text = "Add custom name, info, description & notes (optional)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                if (customTitleInput.isNotBlank() || shootInfoInput.isNotBlank() || descriptionInput.isNotBlank() || customTagsInput.isNotBlank()) {
+                                    Surface(
+                                        onClick = {
+                                            customTitleInput = ""
+                                            shootInfoInput = ""
+                                            descriptionInput = ""
+                                            customTagsInput = ""
+                                        },
+                                        shape = RoundedCornerShape(50.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = "Clear",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
                             }
 
-                            if (showCloudLinkForm) {
-                                OutlinedTextField(
-                                    value = cloudTitleInput,
-                                    onValueChange = { cloudTitleInput = it },
-                                    label = { Text("Title") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = cloudUrlInput,
-                                    onValueChange = { cloudUrlInput = it },
-                                    label = { Text("Direct HTTPS URL") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = cloudIsVideo, onClick = { cloudIsVideo = true }, label = { Text("4K Video") })
-                                    FilterChip(selected = !cloudIsVideo, onClick = { cloudIsVideo = false }, label = { Text("RAW Photo") })
-                                }
-                                MagneticActionButton(
-                                    text = "Add Link to Vault",
-                                    icon = Icons.Rounded.CloudUpload,
-                                    testTagName = "submit_cloud_url_button",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {
-                                        onUploadExternalMediaLink(
-                                            cloudTitleInput,
-                                            cloudUrlInput,
-                                            cloudIsVideo,
-                                            selectedFolder,
-                                            visibilityMode,
-                                            selectedClientUids.toList(),
-                                            !allowDownloadOnUpload
-                                        ) {
-                                            cloudTitleInput = ""
-                                            cloudUrlInput = ""
-                                            showCloudLinkForm = false
-                                        }
-                                    }
-                                )
-                            }
+                            OutlinedTextField(
+                                value = customTitleInput,
+                                onValueChange = { if (it.length <= 100) customTitleInput = it },
+                                label = { Text("Name / Title") },
+                                placeholder = { Text("e.g. Aarav & Meera Reception (auto-numbered for batch)") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("upload_custom_title_input")
+                            )
+
+                            OutlinedTextField(
+                                value = shootInfoInput,
+                                onValueChange = { if (it.length <= 240) shootInfoInput = it },
+                                label = { Text("Info (Event / Date / Venue / Camera)") },
+                                placeholder = { Text("e.g. Haldi • 12 Dec • Kolkata • Sony A7 IV") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("upload_shoot_info_input")
+                            )
+
+                            OutlinedTextField(
+                                value = descriptionInput,
+                                onValueChange = { if (it.length <= 1000) descriptionInput = it },
+                                label = { Text("Description / Story") },
+                                placeholder = { Text("Write a caption, story, or note for your client...") },
+                                minLines = 2,
+                                maxLines = 4,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("upload_description_input")
+                            )
+
+                            OutlinedTextField(
+                                value = customTagsInput,
+                                onValueChange = { if (it.length <= 160) customTagsInput = it },
+                                label = { Text("Other Info / Tags") },
+                                placeholder = { Text("e.g. Album Hero, Color Graded, Print Ready") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("upload_custom_tags_input")
+                            )
                         }
                     }
                 }
@@ -724,26 +806,89 @@ internal fun AdminUploadAndWatermarkTab(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("2. Download & Watermark", style = MaterialTheme.typography.titleMedium)
+                            Text("2. Download Option & Watermark", style = MaterialTheme.typography.titleMedium)
 
+                            // Clear 2-Way Download ON / OFF Pill Selector
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Allow Client Download", style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        text = if (allowDownloadOnUpload) "ON — Clients can save directly to device" else "OFF — View-only lock (clients must request)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Surface(
+                                    onClick = { allowDownloadOnUpload = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (allowDownloadOnUpload) studioColors.liveGreenContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        if (allowDownloadOnUpload) studioColors.liveGreen else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("upload_download_on_pill")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LockOpen,
+                                            contentDescription = "Download ON",
+                                            tint = if (allowDownloadOnUpload) studioColors.liveGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Download ON",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (allowDownloadOnUpload) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (allowDownloadOnUpload) studioColors.liveGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                Switch(
-                                    checked = allowDownloadOnUpload,
-                                    onCheckedChange = { allowDownloadOnUpload = it },
-                                    modifier = Modifier.testTag("upload_allow_download_switch")
-                                )
+
+                                Surface(
+                                    onClick = { allowDownloadOnUpload = false },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (!allowDownloadOnUpload) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        if (!allowDownloadOnUpload) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("upload_download_off_pill")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = "Download OFF",
+                                            tint = if (!allowDownloadOnUpload) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Download OFF",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (!allowDownloadOnUpload) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (!allowDownloadOnUpload) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
+
+                            Text(
+                                text = if (allowDownloadOnUpload) {
+                                    "Clients can download original files straight to their device gallery."
+                                } else {
+                                    "View-only proofing mode — clients can view & favorite but must request download."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -768,71 +913,104 @@ internal fun AdminUploadAndWatermarkTab(
                     }
                 }
 
-                // Step 3: Folder & Client Visibility
+                // Step 3: Folder & Target Audience (All Users OR Specific Client(s))
                 item(key = "upload_destination") {
                     FloatingGlassCard(cornerRadius = 20.dp) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("3. Folder & Who Can See", style = MaterialTheme.typography.titleMedium)
+                            Text("3. Folder & Audience", style = MaterialTheme.typography.titleMedium)
 
+                            Text(
+                                text = "FOLDER",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 StudioConstants.FOLDERS.forEach { folder ->
-                                    FilterChip(
-                                        selected = selectedFolder == folder,
+                                    val selected = selectedFolder == folder
+                                    Surface(
                                         onClick = { selectedFolder = folder },
-                                        label = { Text(folder) }
-                                    )
+                                        shape = RoundedCornerShape(50.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                    ) {
+                                        Text(
+                                            text = folder,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                PhotoVisibility.entries.forEach { vis ->
-                                    val shortLabel = when (vis) {
-                                        PhotoVisibility.PUBLIC -> "All Clients"
-                                        PhotoVisibility.SINGLE_CLIENT -> "1 Client"
-                                        PhotoVisibility.MULTI_CLIENT -> "Select Clients"
+                            Text(
+                                text = "WHO CAN SEE THIS UPLOAD",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SegmentedPillRow(
+                                options = listOf("All Users", "1 Client", "Multi Clients"),
+                                selectedIndex = when (visibilityMode) {
+                                    PhotoVisibility.PUBLIC -> 0
+                                    PhotoVisibility.SINGLE_CLIENT -> 1
+                                    PhotoVisibility.MULTI_CLIENT -> 2
+                                },
+                                onSelect = { idx ->
+                                    visibilityMode = when (idx) {
+                                        0 -> PhotoVisibility.PUBLIC
+                                        1 -> PhotoVisibility.SINGLE_CLIENT
+                                        else -> PhotoVisibility.MULTI_CLIENT
                                     }
-                                    FilterChip(
-                                        selected = visibilityMode == vis,
-                                        onClick = {
-                                            visibilityMode = vis
-                                            if (vis == PhotoVisibility.SINGLE_CLIENT && selectedClientUids.size > 1) {
-                                                selectedClientUids = setOf(selectedClientUids.first())
-                                            }
-                                        },
-                                        label = { Text(shortLabel) }
-                                    )
+                                    if (visibilityMode == PhotoVisibility.SINGLE_CLIENT && selectedClientUids.size > 1) {
+                                        selectedClientUids = setOf(selectedClientUids.first())
+                                    }
                                 }
-                            }
+                            )
 
                             if (visibilityMode != PhotoVisibility.PUBLIC) {
                                 if (nonAdminClients.isEmpty()) {
-                                    Text(
-                                        text = "No clients signed in yet. Upload as 'All Clients' or wait for a client to sign in.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
+                                        Text(
+                                            text = "No clients have signed in yet. Switch to 'All Users' or wait for your client to sign in once.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                } else {
+                                    if (selectedClientUids.isEmpty()) {
+                                        Text(
+                                            text = if (visibilityMode == PhotoVisibility.SINGLE_CLIENT) {
+                                                "Tap 1 client below to assign this upload:"
+                                            } else {
+                                                "Tap one or more clients below to assign this upload:"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         nonAdminClients.forEach { client ->
                                             val chosen = client.uid in selectedClientUids
-                                            FilterChip(
-                                                selected = chosen,
+                                            Surface(
                                                 onClick = {
                                                     selectedClientUids = if (visibilityMode == PhotoVisibility.SINGLE_CLIENT) {
                                                         setOf(client.uid)
@@ -840,11 +1018,237 @@ internal fun AdminUploadAndWatermarkTab(
                                                         if (chosen) selectedClientUids - client.uid else selectedClientUids + client.uid
                                                     }
                                                 },
-                                                label = { Text(client.displayName.ifBlank { client.email.substringBefore("@") }) }
-                                            )
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("upload_client_option_${client.uid}")
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (client.online) studioColors.liveGreen else MaterialTheme.colorScheme.outline)
+                                                    )
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = client.displayName.ifBlank { client.email.substringBefore("@") },
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = client.email,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    if (chosen) {
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(24.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Check,
+                                                                    contentDescription = "Selected",
+                                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                                    modifier = Modifier.size(15.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Step 4: Pick & Upload Photos / Videos / Cloud Link with Live Config Summary
+                item(key = "upload_pickers") {
+                    FloatingGlassCard(cornerRadius = 20.dp) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("4. Select Files & Upload", style = MaterialTheme.typography.titleMedium)
+
+                            // Live Summary Pill
+                            Surface(
+                                shape = RoundedCornerShape(50.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "$selectedFolder  •  $audienceSummary  •  ${if (allowDownloadOnUpload) "DL ON" else "DL OFF"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (audienceReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        if (!isUploadingActive) {
+                                            onLaunchPhotoPicker(buildCurrentMetadata())
+                                        }
+                                    },
+                                    enabled = !isUploadingActive,
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (audienceReady && !isUploadingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("bulk_uploader_button")
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(vertical = 18.dp, horizontal = 10.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CloudUpload,
+                                            contentDescription = "Upload Photos",
+                                            tint = if (audienceReady && !isUploadingActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        Text(
+                                            text = "Upload Photos",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (audienceReady && !isUploadingActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "MULTI-SELECT LOSSLESS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (audienceReady && !isUploadingActive) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        if (!isUploadingActive) {
+                                            onLaunchVideoPicker(buildCurrentMetadata())
+                                        }
+                                    },
+                                    enabled = !isUploadingActive,
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("bulk_video_uploader_button")
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(vertical = 18.dp, horizontal = 10.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Videocam,
+                                            contentDescription = "Upload Videos",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        Text(
+                                            text = "Upload Videos",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "ORIGINAL QUALITY",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Collapsible Unlimited Cloud Link (inherits all custom metadata above!)
+                            Surface(
+                                onClick = { showCloudLinkForm = !showCloudLinkForm },
+                                shape = RoundedCornerShape(50.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("toggle_cloud_url_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (showCloudLinkForm) "Hide 4K / RAW Cloud URL" else "Or link a 4K Video / RAW URL",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            if (showCloudLinkForm) {
+                                OutlinedTextField(
+                                    value = cloudUrlInput,
+                                    onValueChange = { cloudUrlInput = it },
+                                    label = { Text("Direct HTTPS URL") },
+                                    placeholder = { Text("https://...") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = cloudIsVideo, onClick = { cloudIsVideo = true }, label = { Text("4K Video") })
+                                    FilterChip(selected = !cloudIsVideo, onClick = { cloudIsVideo = false }, label = { Text("RAW Photo") })
+                                }
+                                MagneticActionButton(
+                                    text = "Add Link to Vault",
+                                    icon = Icons.Rounded.CloudUpload,
+                                    enabled = !isUploadingActive && cloudUrlInput.trim().startsWith("http"),
+                                    testTagName = "submit_cloud_url_button",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        onUploadExternalMediaLink(
+                                            customTitleInput,
+                                            cloudUrlInput,
+                                            cloudIsVideo,
+                                            buildCurrentMetadata()
+                                        ) {
+                                            cloudUrlInput = ""
+                                            showCloudLinkForm = false
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

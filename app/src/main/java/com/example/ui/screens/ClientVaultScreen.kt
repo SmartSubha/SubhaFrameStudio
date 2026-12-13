@@ -669,9 +669,11 @@ private fun HeroDeliverySpotlightCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${photo.folder}  •  ${photo.fileSizeLabel}",
+                        text = photo.shootInfo.ifBlank { "${photo.folder}  •  ${photo.fileSizeLabel}" },
                         style = MaterialTheme.typography.labelSmall,
-                        color = DiyaGold
+                        color = DiyaGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (photo.allowDownload || isSuperAdminBypass) {
@@ -919,7 +921,7 @@ private fun VaultPhotoMasonryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = photo.fileSizeLabel.ifBlank { photo.folder },
+                        text = photo.shootInfo.ifBlank { photo.fileSizeLabel.ifBlank { photo.folder } },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

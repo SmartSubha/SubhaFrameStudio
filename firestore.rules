@@ -100,14 +100,18 @@ service cloud.firestore {
           'uploadedByUid', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'title', 'folder', 'mediaType', 'mimeType', 'chunkCount', 'thumbnailSource',
-          'videoDurationLabel', 'visibility', 'assignedUids', 'publicAccess',
-          'allowDownload', 'priceInr', 'imageSource', 'editedImageSource',
-          'hasEditedVersion', 'exifCamera', 'exifLens', 'exifAperture', 'exifShutter',
-          'exifIso', 'widthPx', 'heightPx', 'fileSizeLabel', 'proofingMode',
-          'uploadedByUid', 'createdAt', 'updatedAt'
+          'title', 'description', 'shootInfo', 'customTags', 'folder', 'mediaType',
+          'mimeType', 'chunkCount', 'thumbnailSource', 'videoDurationLabel',
+          'visibility', 'assignedUids', 'publicAccess', 'allowDownload', 'priceInr',
+          'imageSource', 'editedImageSource', 'hasEditedVersion', 'exifCamera',
+          'exifLens', 'exifAperture', 'exifShutter', 'exifIso', 'widthPx',
+          'heightPx', 'fileSizeLabel', 'proofingMode', 'uploadedByUid',
+          'createdAt', 'updatedAt'
         ]) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+        (!('shootInfo' in data) || (data.shootInfo is string && data.shootInfo.size() <= 240)) &&
+        (!('customTags' in data) || (data.customTags is string && data.customTags.size() <= 160)) &&
         data.folder in ['Portraits', 'Event Highlights', 'Public Showcase', 'Videos'] &&
         (!('mediaType' in data) || data.mediaType in ['PHOTO', 'VIDEO']) &&
         (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 60)) &&
@@ -319,9 +323,9 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().uploadedByUid == existing().uploadedByUid &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'folder', 'visibility', 'assignedUids', 'publicAccess',
-          'allowDownload', 'priceInr', 'editedImageSource', 'hasEditedVersion',
-          'proofingMode', 'updatedAt'
+          'title', 'description', 'shootInfo', 'customTags', 'folder', 'visibility',
+          'assignedUids', 'publicAccess', 'allowDownload', 'priceInr',
+          'editedImageSource', 'hasEditedVersion', 'proofingMode', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(photoId);
     }

@@ -21,6 +21,8 @@ import com.example.data.StudioNotification
 import com.example.data.StudioToastEvent
 import com.example.data.SubhaFrameRepository
 import com.example.data.UnlockRequest
+import com.example.data.UploadMetadataConfig
+import com.example.data.UploadProgressState
 import com.example.data.UserProfile
 import com.example.data.VaultPhoto
 import com.example.util.AlbumPdfExporter
@@ -84,6 +86,9 @@ class StudioViewModel(
 
     private val _downloadProgress = MutableStateFlow<DownloadProgressState?>(null)
     val downloadProgress: StateFlow<DownloadProgressState?> = _downloadProgress.asStateFlow()
+
+    private val _uploadProgress = MutableStateFlow<UploadProgressState?>(null)
+    val uploadProgress: StateFlow<UploadProgressState?> = _uploadProgress.asStateFlow()
 
     private val _unreadNotificationCount = MutableStateFlow(0)
     val unreadNotificationCount: StateFlow<Int> = _unreadNotificationCount.asStateFlow()
@@ -652,40 +657,126 @@ class StudioViewModel(
         }
     }
 
+    fun dismissUploadProgress() {
+        _uploadProgress.value = null
+    }
+
     fun uploadBulkMedia(
         context: Context,
         uris: List<Uri>,
-        folder: String,
-        visibility: PhotoVisibility,
-        assignedUids: List<String>,
-        lockDownload: Boolean,
-        proofingMode: Boolean
+        metadata: UploadMetadataConfig
     ) {
         if (uris.isEmpty()) return
+        if (metadata.visibility != PhotoVisibility.PUBLIC && metadata.assignedUids.isEmpty()) {
+            _errorBanner.value = "Select at least one client or switch audience to All Users before uploading."
+            return
+        }
         viewModelScope.launch {
+            val total = uris.size
             var uploaded = 0
+            var failed = 0
+            val baseCustomTitle = metadata.customTitle.trim()
+
+            _uploadProgress.value = UploadProgressState(
+                totalFiles = total,
+                completedFiles = 0,
+                failedFiles = 0,
+                currentFileIndex = 1,
+                currentFileName = "Preparing $total file${if (total > 1) "s" else ""}...",
+                overallProgress = 0.02f,
+                statusLabel = "0 of $total uploaded • Starting lossless pipeline",
+                isFinished = false
+            )
+
             uris.forEachIndexed { index, uri ->
-                _busyMessage.value = "Uploading lossless item ${index + 1} of ${uris.size}..."
+                val itemNum = index + 1
+                val resolvedTitle = when {
+                    baseCustomTitle.isNotBlank() && total == 1 -> baseCustomTitle
+                    baseCustomTitle.isNotBlank() && total > 1 -> "$baseCustomTitle #$itemNum"
+                    else -> ""
+                }
+                val displayName = resolvedTitle.ifBlank { "${metadata.folder.substringBefore(" ")} #$itemNum" }
+
+                _uploadProgress.value = UploadProgressState(
+                    totalFiles = total,
+                    completedFiles = uploaded,
+                    failedFiles = failed,
+                    currentFileIndex = itemNum,
+                    currentFileName = displayName,
+                    overallProgress = ((index.toFloat() + 0.08f) / total.toFloat()).coerceIn(0f, 0.99f),
+                    statusLabel = "Reading original file $itemNum of $total...",
+                    isFinished = false
+                )
+
                 val processed = ExifAndImageProcessor.processLosslessMedia(
                     context = context,
                     uri = uri,
-                    fallbackTitle = "${folder.substringBefore(" ")} #${System.currentTimeMillis() % 1000 + index}"
+                    fallbackTitle = displayName
                 )
+                val finalItemName = resolvedTitle.ifBlank { processed.title.ifBlank { displayName } }
+
                 val res = repository.uploadLosslessMedia(
                     processed = processed,
-                    folder = folder,
-                    visibility = visibility,
-                    assignedUids = assignedUids,
-                    lockDownload = lockDownload,
+                    folder = metadata.folder,
+                    visibility = metadata.visibility,
+                    assignedUids = metadata.assignedUids,
+                    lockDownload = metadata.lockDownload,
                     priceInr = 0L,
-                    proofingMode = proofingMode
+                    proofingMode = metadata.proofingMode,
+                    customTitle = resolvedTitle,
+                    description = metadata.description,
+                    shootInfo = metadata.shootInfo,
+                    customTags = metadata.customTags,
+                    onChunkProgress = { chunkFraction ->
+                        val overall = ((index.toFloat() + 0.15f + (chunkFraction * 0.85f)) / total.toFloat())
+                            .coerceIn(0f, 0.99f)
+                        _uploadProgress.value = UploadProgressState(
+                            totalFiles = total,
+                            completedFiles = uploaded,
+                            failedFiles = failed,
+                            currentFileIndex = itemNum,
+                            currentFileName = finalItemName,
+                            overallProgress = overall,
+                            statusLabel = "Uploaded $uploaded of $total • Syncing \"$finalItemName\" (${(chunkFraction * 100).toInt()}%)",
+                            isFinished = false
+                        )
+                    }
                 )
-                if (res.isSuccess) uploaded++
+                if (res.isSuccess) {
+                    uploaded++
+                } else {
+                    failed++
+                }
+                _uploadProgress.value = UploadProgressState(
+                    totalFiles = total,
+                    completedFiles = uploaded,
+                    failedFiles = failed,
+                    currentFileIndex = itemNum,
+                    currentFileName = finalItemName,
+                    overallProgress = (itemNum.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                    statusLabel = "Uploaded $uploaded of $total file${if (total > 1) "s" else ""}",
+                    isFinished = false
+                )
             }
-            _busyMessage.value = null
+
+            _uploadProgress.value = UploadProgressState(
+                totalFiles = total,
+                completedFiles = uploaded,
+                failedFiles = failed,
+                currentFileIndex = total,
+                currentFileName = if (failed == 0) "All files synced live" else "$uploaded synced • $failed failed",
+                overallProgress = 1f,
+                statusLabel = if (failed == 0) {
+                    "Completed: $uploaded of $total uploaded in full original quality"
+                } else {
+                    "Finished: $uploaded of $total uploaded ($failed failed)"
+                },
+                isFinished = true
+            )
+
             if (uploaded > 0) {
                 emitToast(
-                    "Lossless Delivery Complete",
+                    "Upload Complete ($uploaded/$total)",
                     "$uploaded full-quality file${if (uploaded > 1) "s" else ""} synced live to client vault."
                 )
             } else {
@@ -698,29 +789,51 @@ class StudioViewModel(
         title: String,
         url: String,
         isVideo: Boolean,
-        folder: String,
-        visibility: PhotoVisibility,
-        assignedUids: List<String>,
-        lockDownload: Boolean,
+        metadata: UploadMetadataConfig,
         onSuccess: () -> Unit
     ) {
+        if (metadata.visibility != PhotoVisibility.PUBLIC && metadata.assignedUids.isEmpty()) {
+            _errorBanner.value = "Select at least one client or switch audience to All Users before linking."
+            return
+        }
         viewModelScope.launch {
-            _busyMessage.value = "Linking unlimited high-resolution master..."
+            val resolvedTitle = title.trim().ifBlank { metadata.customTitle.trim() }
+            _uploadProgress.value = UploadProgressState(
+                totalFiles = 1,
+                completedFiles = 0,
+                currentFileIndex = 1,
+                currentFileName = resolvedTitle.ifBlank { if (isVideo) "4K Studio Film" else "RAW Cloud Master" },
+                overallProgress = 0.45f,
+                statusLabel = "Linking high-resolution cloud master...",
+                isFinished = false
+            )
             val res = repository.uploadExternalMediaLink(
-                title = title,
+                title = resolvedTitle,
                 mediaUrl = url,
                 isVideo = isVideo,
-                folder = folder,
-                visibility = visibility,
-                assignedUids = assignedUids,
-                lockDownload = lockDownload,
-                priceInr = 0L
+                folder = metadata.folder,
+                visibility = metadata.visibility,
+                assignedUids = metadata.assignedUids,
+                lockDownload = metadata.lockDownload,
+                priceInr = 0L,
+                description = metadata.description,
+                shootInfo = metadata.shootInfo,
+                customTags = metadata.customTags
             )
-            _busyMessage.value = null
             res.onSuccess {
-                emitToast("Cloud Master Linked", "${title.ifBlank { "Unlimited 4K/RAW Master" }} is live in vault.")
+                _uploadProgress.value = UploadProgressState(
+                    totalFiles = 1,
+                    completedFiles = 1,
+                    currentFileIndex = 1,
+                    currentFileName = resolvedTitle.ifBlank { "Unlimited 4K/RAW Master" },
+                    overallProgress = 1f,
+                    statusLabel = "Completed: 1 of 1 linked live to vault",
+                    isFinished = true
+                )
+                emitToast("Cloud Master Linked", "${resolvedTitle.ifBlank { "Unlimited 4K/RAW Master" }} is live in vault.")
                 onSuccess()
             }.onFailure {
+                _uploadProgress.value = null
                 _errorBanner.value = it.localizedMessage ?: "Failed to link media URL"
             }
         }

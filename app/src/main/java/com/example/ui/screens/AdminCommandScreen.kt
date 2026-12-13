@@ -70,21 +70,14 @@ import com.example.data.StudioConfig
 import com.example.data.StudioConstants
 import com.example.data.StudioNotification
 import com.example.data.UnlockRequest
+import com.example.data.UploadMetadataConfig
+import com.example.data.UploadProgressState
 import com.example.data.UserProfile
 import com.example.data.VaultPhoto
-import com.example.ui.components.SharodiyaLotusWatermarkCanvas
 import com.example.ui.components.StudioLuxuryBackdrop
 import com.example.ui.components.SubhaFrameBrandMark
 import com.example.ui.theme.DiyaGold
 import com.example.ui.theme.LocalStudioColors
-
-private data class PendingBulkUploadConfig(
-    val folder: String,
-    val visibility: PhotoVisibility,
-    val assignedUids: List<String>,
-    val lockDownload: Boolean,
-    val proofingMode: Boolean
-)
 
 @Composable
 fun AdminCommandScreen(
@@ -97,6 +90,7 @@ fun AdminCommandScreen(
     editRequests: List<EditRequest>,
     emailNotifications: List<EmailNotificationLog>,
     studioNotifications: List<StudioNotification>,
+    uploadProgress: UploadProgressState?,
     userProfile: UserProfile?,
     isDarkTheme: Boolean,
     isOnline: Boolean,
@@ -108,8 +102,9 @@ fun AdminCommandScreen(
     onPhotoClick: (VaultPhoto) -> Unit,
     onSaveWatermarkConfig: (StudioConfig) -> Unit,
     onUploadCustomWatermarkPng: (Uri) -> Unit,
-    onBulkUploadMedia: (List<Uri>, String, PhotoVisibility, List<String>, Boolean, Boolean) -> Unit,
-    onUploadExternalMediaLink: (title: String, url: String, isVideo: Boolean, folder: String, vis: PhotoVisibility, uids: List<String>, lock: Boolean, onDone: () -> Unit) -> Unit,
+    onBulkUploadMedia: (List<Uri>, UploadMetadataConfig) -> Unit,
+    onUploadExternalMediaLink: (title: String, url: String, isVideo: Boolean, metadata: UploadMetadataConfig, onDone: () -> Unit) -> Unit,
+    onDismissUploadProgress: () -> Unit,
     onOpenProEditor: (VaultPhoto) -> Unit,
     onTogglePhotoLock: (VaultPhoto) -> Unit,
     onDeletePhoto: (VaultPhoto) -> Unit,
@@ -122,7 +117,7 @@ fun AdminCommandScreen(
     val studioColors = LocalStudioColors.current
     var currentTab by remember { mutableStateOf(AdminTab.HOME) }
     var inboxInitialSubTab by remember { mutableIntStateOf(0) }
-    var pendingUploadConfig by remember { mutableStateOf<PendingBulkUploadConfig?>(null) }
+    var pendingUploadConfig by remember { mutableStateOf<UploadMetadataConfig?>(null) }
     var activeEditRequestForUpload by remember { mutableStateOf<EditRequest?>(null) }
 
     // Step back to Home tab cleanly before parent BackHandler triggers
@@ -136,15 +131,7 @@ fun AdminCommandScreen(
         val cfg = pendingUploadConfig
         pendingUploadConfig = null
         if (uris.isNotEmpty() && cfg != null) {
-            onBulkUploadMedia(
-                uris,
-                cfg.folder,
-                cfg.visibility,
-                cfg.assignedUids,
-                cfg.lockDownload,
-                cfg.proofingMode
-            )
-            currentTab = AdminTab.VAULT
+            onBulkUploadMedia(uris, cfg)
         }
     }
 
@@ -312,20 +299,23 @@ fun AdminCommandScreen(
                             studioConfig = studioConfig,
                             photos = photos,
                             nonAdminClients = nonAdminClients,
+                            uploadProgress = uploadProgress,
                             loadBlobBase64 = loadBlobBase64,
-                            onLaunchPhotoPicker = { folder, vis, uids, lock, proof ->
-                                pendingUploadConfig = PendingBulkUploadConfig(folder, vis, uids, lock, proof)
+                            onLaunchPhotoPicker = { cfg ->
+                                pendingUploadConfig = cfg
                                 bulkMediaPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
-                            onLaunchVideoPicker = { folder, vis, uids, lock, proof ->
-                                pendingUploadConfig = PendingBulkUploadConfig(folder, vis, uids, lock, proof)
+                            onLaunchVideoPicker = { cfg ->
+                                pendingUploadConfig = cfg
                                 bulkMediaPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                                 )
                             },
                             onUploadExternalMediaLink = onUploadExternalMediaLink,
+                            onDismissUploadProgress = onDismissUploadProgress,
+                            onOpenVaultAfterUpload = { currentTab = AdminTab.VAULT },
                             onSaveWatermarkConfig = onSaveWatermarkConfig,
                             onLaunchWatermarkPngPicker = {
                                 watermarkPngPicker.launch(

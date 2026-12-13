@@ -112,6 +112,9 @@ data class UserProfile(
 data class VaultPhoto(
     @DocumentId val id: String = "",
     val title: String = "",
+    val description: String = "",
+    val shootInfo: String = "",
+    val customTags: String = "",
     val folder: String = "Portraits",
     val mediaType: String = "PHOTO",
     val mimeType: String = "image/jpeg",
@@ -254,6 +257,29 @@ data class DownloadProgressState(
     val title: String,
     val progress: Float,
     val statusLabel: String
+)
+
+data class UploadMetadataConfig(
+    val customTitle: String = "",
+    val description: String = "",
+    val shootInfo: String = "",
+    val customTags: String = "",
+    val folder: String = "Portraits",
+    val visibility: PhotoVisibility = PhotoVisibility.PUBLIC,
+    val assignedUids: List<String> = emptyList(),
+    val lockDownload: Boolean = false,
+    val proofingMode: Boolean = true
+)
+
+data class UploadProgressState(
+    val totalFiles: Int,
+    val completedFiles: Int,
+    val failedFiles: Int = 0,
+    val currentFileIndex: Int = 1,
+    val currentFileName: String = "",
+    val overallProgress: Float = 0f,
+    val statusLabel: String = "",
+    val isFinished: Boolean = false
 )
 
 data class StudioToastEvent(

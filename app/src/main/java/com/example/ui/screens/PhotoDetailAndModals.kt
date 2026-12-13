@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,6 +97,7 @@ import kotlinx.coroutines.delay
  * Fullscreen Luxury Lightbox with pinch-zoom, EXIF camera specs,
  * interactive Before / After comparison slider, Pro Color Studio entry, and unlock / download actions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoLightboxDialog(
     photo: VaultPhoto,
@@ -243,11 +246,77 @@ fun PhotoLightboxDialog(
                     }
                 }
 
+                // Custom Studio Details Card (Info, Description, Tags)
+                if (photo.shootInfo.isNotBlank() || photo.description.isNotBlank() || photo.customTags.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF111115),
+                        border = BorderStroke(1.dp, Color(0xFF25252E)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("lightbox_custom_metadata_card")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(14.dp)
+                        ) {
+                            Text(
+                                text = "STUDIO NOTES & INFO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ChampagneGold
+                            )
+                            if (photo.shootInfo.isNotBlank()) {
+                                Text(
+                                    text = photo.shootInfo,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = Color.White
+                                )
+                            }
+                            if (photo.description.isNotBlank()) {
+                                Text(
+                                    text = photo.description,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.84f)
+                                )
+                            }
+                            if (photo.customTags.isNotBlank()) {
+                                val tagList = remember(photo.customTags) {
+                                    photo.customTags
+                                        .split(",", "|", "\n")
+                                        .map { it.trim() }
+                                        .filter { it.isNotBlank() }
+                                }
+                                if (tagList.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        tagList.forEach { tag ->
+                                            Surface(
+                                                shape = RoundedCornerShape(50.dp),
+                                                color = Color(0xFF1B1B22),
+                                                border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f))
+                                            ) {
+                                                Text(
+                                                    text = tag,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ChampagneGold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // EXIF Camera Badge Card
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF111827),
-                    border = BorderStroke(1.dp, Color(0xFF263042)),
+                    color = Color(0xFF111115),
+                    border = BorderStroke(1.dp, Color(0xFF25252E)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
