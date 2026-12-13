@@ -1,0 +1,400 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (request.auth.token.email == 'iamsubha4200@gmail.com' ||
+         request.auth.token.email == 'sanpuianup88@gmail.com');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidStudioConfig(data) {
+      return data.keys().hasAll([
+          'watermarkX', 'watermarkY', 'watermarkScale', 'watermarkOpacity',
+          'proofingMode', 'razorpayBaseUrl', 'pricePerPhoto', 'whatsappUrl',
+          'studioName', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'watermarkX', 'watermarkY', 'watermarkScale', 'watermarkOpacity',
+          'proofingMode', 'razorpayBaseUrl', 'pricePerPhoto', 'whatsappUrl',
+          'studioName', 'customWatermarkData', 'updatedAt'
+        ]) &&
+        data.watermarkX is number && data.watermarkX >= 0.0 && data.watermarkX <= 1.0 &&
+        data.watermarkY is number && data.watermarkY >= 0.0 && data.watermarkY <= 1.0 &&
+        data.watermarkScale is number && data.watermarkScale >= 0.1 && data.watermarkScale <= 1.0 &&
+        data.watermarkOpacity is number && data.watermarkOpacity >= 0.05 && data.watermarkOpacity <= 1.0 &&
+        data.proofingMode is bool &&
+        data.razorpayBaseUrl is string && data.razorpayBaseUrl.size() >= 8 && data.razorpayBaseUrl.size() <= 200 &&
+        data.pricePerPhoto is int && data.pricePerPhoto >= 1 && data.pricePerPhoto <= 100000 &&
+        data.whatsappUrl is string && data.whatsappUrl.size() >= 8 && data.whatsappUrl.size() <= 200 &&
+        data.studioName is string && data.studioName.size() >= 2 && data.studioName.size() <= 80 &&
+        (!('customWatermarkData' in data) || (data.customWatermarkData is string && data.customWatermarkData.size() <= 350000)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'phone', 'onboardingComplete',
+          'darkModeEnabled', 'online', 'gpsVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone', 'avatarUrl', 'onboardingComplete',
+          'darkModeEnabled', 'online', 'lastLat', 'lastLng', 'locationLabel',
+          'gpsVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 350000)) &&
+        data.onboardingComplete is bool &&
+        data.darkModeEnabled is bool &&
+        data.online is bool &&
+        (!('lastLat' in data) || (data.lastLat is number && data.lastLat >= -90.0 && data.lastLat <= 90.0)) &&
+        (!('lastLng' in data) || (data.lastLng is number && data.lastLng >= -180.0 && data.lastLng <= 180.0)) &&
+        (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 160)) &&
+        data.gpsVerified is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultPhoto(data) {
+      return data.keys().hasAll([
+          'title', 'folder', 'visibility', 'assignedUids', 'publicAccess',
+          'allowDownload', 'priceInr', 'imageSource', 'hasEditedVersion',
+          'exifCamera', 'exifLens', 'exifAperture', 'exifShutter', 'exifIso',
+          'widthPx', 'heightPx', 'fileSizeLabel', 'proofingMode',
+          'uploadedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'folder', 'mediaType', 'mimeType', 'chunkCount', 'thumbnailSource',
+          'videoDurationLabel', 'visibility', 'assignedUids', 'publicAccess',
+          'allowDownload', 'priceInr', 'imageSource', 'editedImageSource',
+          'hasEditedVersion', 'exifCamera', 'exifLens', 'exifAperture', 'exifShutter',
+          'exifIso', 'widthPx', 'heightPx', 'fileSizeLabel', 'proofingMode',
+          'uploadedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.folder in ['Portraits', 'Event Highlights', 'Public Showcase', 'Videos'] &&
+        (!('mediaType' in data) || data.mediaType in ['PHOTO', 'VIDEO']) &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 60)) &&
+        (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 200)) &&
+        (!('thumbnailSource' in data) || (data.thumbnailSource is string && data.thumbnailSource.size() <= 2000)) &&
+        (!('videoDurationLabel' in data) || (data.videoDurationLabel is string && data.videoDurationLabel.size() <= 30)) &&
+        data.visibility in ['SINGLE_CLIENT', 'MULTI_CLIENT', 'PUBLIC'] &&
+        isValidStringList(data.assignedUids, 100) &&
+        data.publicAccess is bool &&
+        data.allowDownload is bool &&
+        data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 100000 &&
+        data.imageSource is string && data.imageSource.size() >= 3 && data.imageSource.size() <= 2000 &&
+        (!('editedImageSource' in data) || (data.editedImageSource is string && data.editedImageSource.size() <= 2000)) &&
+        data.hasEditedVersion is bool &&
+        data.exifCamera is string && data.exifCamera.size() <= 80 &&
+        data.exifLens is string && data.exifLens.size() <= 80 &&
+        data.exifAperture is string && data.exifAperture.size() <= 30 &&
+        data.exifShutter is string && data.exifShutter.size() <= 30 &&
+        data.exifIso is string && data.exifIso.size() <= 30 &&
+        data.widthPx is int && data.widthPx >= 0 && data.widthPx <= 20000 &&
+        data.heightPx is int && data.heightPx >= 0 && data.heightPx <= 20000 &&
+        data.fileSizeLabel is string && data.fileSizeLabel.size() <= 40 &&
+        data.proofingMode is bool &&
+        data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPhotoBlob(data) {
+      return data.keys().hasAll([
+          'photoId', 'variant', 'base64Data', 'mimeType', 'publicAccess', 'assignedUids', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'photoId', 'variant', 'chunkIndex', 'base64Data', 'mimeType', 'publicAccess', 'assignedUids', 'createdAt'
+        ]) &&
+        data.photoId is string && data.photoId.size() >= 1 && data.photoId.size() <= 128 &&
+        data.variant in ['ORIGINAL', 'EDITED', 'THUMBNAIL', 'VIDEO_CHUNK'] &&
+        (!('chunkIndex' in data) || (data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 200)) &&
+        data.base64Data is string && data.base64Data.size() >= 1 && data.base64Data.size() <= 850000 &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 60 &&
+        data.publicAccess is bool &&
+        isValidStringList(data.assignedUids, 100) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['userId', 'photoId', 'clientName', 'photoTitle', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'photoId', 'clientName', 'photoTitle', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.photoId is string && data.photoId.size() >= 1 && data.photoId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.photoTitle is string && data.photoTitle.size() >= 1 && data.photoTitle.size() <= 120 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAlbumSubmission(data) {
+      return data.keys().hasAll([
+          'userId', 'clientName', 'clientEmail', 'albumTitle', 'finishStyle',
+          'photoIds', 'photoTitles', 'photoCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'clientName', 'clientEmail', 'albumTitle', 'finishStyle',
+          'notes', 'photoIds', 'photoTitles', 'photoCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
+        data.albumTitle is string && data.albumTitle.size() >= 2 && data.albumTitle.size() <= 120 &&
+        data.finishStyle in ['Velvet Matte', 'Metallic Silk', 'Fine Art Linen'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+        isValidStringList(data.photoIds, 200) &&
+        isValidStringList(data.photoTitles, 200) &&
+        data.photoCount is int && data.photoCount >= 1 && data.photoCount <= 200 &&
+        data.status in ['SUBMITTED', 'IN_DESIGN', 'READY_FOR_PRINT'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUnlockRequest(data) {
+      return data.keys().hasAll([
+          'userId', 'clientName', 'clientEmail', 'photoId', 'photoTitle',
+          'amountInr', 'transactionId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'clientName', 'clientEmail', 'photoId', 'photoTitle',
+          'amountInr', 'transactionId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
+        data.photoId is string && data.photoId.size() >= 1 && data.photoId.size() <= 128 &&
+        data.photoTitle is string && data.photoTitle.size() >= 1 && data.photoTitle.size() <= 120 &&
+        data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 100000 &&
+        data.transactionId is string && data.transactionId.size() >= 3 && data.transactionId.size() <= 80 &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEditRequest(data) {
+      return data.keys().hasAll([
+          'userId', 'clientName', 'photoId', 'photoTitle', 'message',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'clientName', 'photoId', 'photoTitle', 'message',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.photoId is string && data.photoId.size() >= 1 && data.photoId.size() <= 128 &&
+        data.photoTitle is string && data.photoTitle.size() >= 1 && data.photoTitle.size() <= 120 &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 500 &&
+        data.status in ['PENDING', 'RESOLVED'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmailNotification(data) {
+      return data.keys().hasAll(['recipientEmail', 'recipientName', 'eventType', 'subject', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['recipientEmail', 'recipientName', 'eventType', 'subject', 'status', 'createdAt']) &&
+        data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 160 &&
+        data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 80 &&
+        data.eventType in ['NEW_UPLOAD', 'EDIT_RESOLVED', 'UNLOCK_APPROVED', 'ALBUM_SUBMITTED'] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 200 &&
+        data.status in ['QUEUED', 'SENT', 'FAILED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Studio Config (Watermark, Razorpay.me, WhatsApp)
+    match /studio_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) && isValidStudioConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Users (PII-isolated: owner or Super Admin only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phone', 'avatarUrl', 'onboardingComplete',
+              'darkModeEnabled', 'online', 'lastLat', 'lastLng',
+              'locationLabel', 'gpsVerified', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 3. Vault Photos & Lossless Videos (Admin-write only; read strictly scoped by publicAccess or assignedUids)
+    match /photos/{photoId} {
+      allow get: if isSignedIn() && isValidId(photoId) && (
+        isAdmin() ||
+        existing().publicAccess == true ||
+        request.auth.uid in existing().assignedUids
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.publicAccess == true ||
+        request.auth.uid in resource.data.assignedUids
+      );
+      allow create: if isAdmin() &&
+        isValidId(photoId) &&
+        incoming().uploadedByUid == request.auth.uid &&
+        isValidVaultPhoto(incoming());
+      allow update: if isAdmin() &&
+        isValidId(photoId) &&
+        isValidVaultPhoto(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uploadedByUid == existing().uploadedByUid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'folder', 'visibility', 'assignedUids', 'publicAccess',
+          'allowDownload', 'priceInr', 'editedImageSource', 'hasEditedVersion',
+          'proofingMode', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    // 4. Photo & Video Lossless Blobs / Chunks (Admin-write & Admin-delete only)
+    match /photo_blobs/{blobId} {
+      allow get: if isSignedIn() && isValidId(blobId) && (
+        isAdmin() ||
+        existing().publicAccess == true ||
+        request.auth.uid in existing().assignedUids
+      );
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(blobId) && isValidPhotoBlob(incoming());
+      allow delete: if isAdmin() && isValidId(blobId);
+    }
+
+    // 5. Client Album Favorites
+    match /favorites/{favId} {
+      allow get: if isSignedIn() && isValidId(favId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(favId) &&
+        incoming().userId == request.auth.uid &&
+        isValidFavorite(incoming()) &&
+        exists(/databases/$(database)/documents/photos/$(incoming().photoId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(favId) && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    // 6. Client Album Selection & Mood Board Print Submissions
+    match /album_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(submissionId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'SUBMITTED' &&
+        isValidAlbumSubmission(incoming());
+      allow update: if isAdmin() &&
+        isValidId(submissionId) &&
+        isValidAlbumSubmission(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // 7. Razorpay / UPI Unlock Requests
+    match /unlock_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        isValidUnlockRequest(incoming()) &&
+        exists(/databases/$(database)/documents/photos/$(incoming().photoId));
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidUnlockRequest(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().photoId == existing().photoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // 8. Need Edit Requests
+    match /edit_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        isValidEditRequest(incoming()) &&
+        exists(/databases/$(database)/documents/photos/$(incoming().photoId));
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidEditRequest(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().photoId == existing().photoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // 9. Automated SendGrid Email Notification Audit Logs (Admin-only)
+    match /email_notifications/{notifId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(notifId) && isValidEmailNotification(incoming());
+      allow update: if isAdmin() && isValidId(notifId) && isValidEmailNotification(incoming());
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}

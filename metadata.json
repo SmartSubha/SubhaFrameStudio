@@ -1,0 +1,6 @@
+{
+  "name": "SubhaFrame Studio",
+  "description": "Luxury private client photo delivery vault with real-time cloud sync, interactive watermark studio, Razorpay unlock workflow, and dual-mode Admin Command Center.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

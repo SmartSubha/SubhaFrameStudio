@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "StudioConfig": {
+      "title": "StudioConfig",
+      "description": "Global studio watermark, pricing, Razorpay.me, portfolio, and WhatsApp settings synced in real time.",
+      "type": "object",
+      "properties": {
+        "watermarkX": { "type": "number" },
+        "watermarkY": { "type": "number" },
+        "watermarkScale": { "type": "number" },
+        "watermarkOpacity": { "type": "number" },
+        "proofingMode": { "type": "boolean" },
+        "razorpayBaseUrl": { "type": "string" },
+        "pricePerPhoto": { "type": "integer" },
+        "whatsappUrl": { "type": "string" },
+        "studioName": { "type": "string" },
+        "customWatermarkData": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "watermarkX",
+        "watermarkY",
+        "watermarkScale",
+        "watermarkOpacity",
+        "proofingMode",
+        "razorpayBaseUrl",
+        "pricePerPhoto",
+        "whatsappUrl",
+        "studioName",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated client or admin profile with onboarding details, verified GPS location, theme preference, and live presence.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "onboardingComplete": { "type": "boolean" },
+        "darkModeEnabled": { "type": "boolean" },
+        "online": { "type": "boolean" },
+        "lastLat": { "type": "number" },
+        "lastLng": { "type": "number" },
+        "locationLabel": { "type": "string" },
+        "gpsVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "phone",
+        "onboardingComplete",
+        "darkModeEnabled",
+        "online",
+        "gpsVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultPhoto": {
+      "title": "VaultPhoto",
+      "description": "High-resolution photo or lossless video delivery asset in the client vault with EXIF specs, chunked lossless storage support, visibility controls, download lock, and re-edited comparison source.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "folder": { "type": "string", "enum": ["Portraits", "Event Highlights", "Public Showcase", "Videos"] },
+        "mediaType": { "type": "string", "enum": ["PHOTO", "VIDEO"] },
+        "mimeType": { "type": "string" },
+        "chunkCount": { "type": "integer" },
+        "thumbnailSource": { "type": "string" },
+        "videoDurationLabel": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["SINGLE_CLIENT", "MULTI_CLIENT", "PUBLIC"] },
+        "assignedUids": { "type": "array" },
+        "publicAccess": { "type": "boolean" },
+        "allowDownload": { "type": "boolean" },
+        "priceInr": { "type": "integer" },
+        "imageSource": { "type": "string" },
+        "editedImageSource": { "type": "string" },
+        "hasEditedVersion": { "type": "boolean" },
+        "exifCamera": { "type": "string" },
+        "exifLens": { "type": "string" },
+        "exifAperture": { "type": "string" },
+        "exifShutter": { "type": "string" },
+        "exifIso": { "type": "string" },
+        "widthPx": { "type": "integer" },
+        "heightPx": { "type": "integer" },
+        "fileSizeLabel": { "type": "string" },
+        "proofingMode": { "type": "boolean" },
+        "uploadedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "folder",
+        "visibility",
+        "assignedUids",
+        "publicAccess",
+        "allowDownload",
+        "priceInr",
+        "imageSource",
+        "hasEditedVersion",
+        "exifCamera",
+        "exifLens",
+        "exifAperture",
+        "exifShutter",
+        "exifIso",
+        "widthPx",
+        "heightPx",
+        "fileSizeLabel",
+        "proofingMode",
+        "uploadedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhotoBlob": {
+      "title": "PhotoBlob",
+      "description": "Synchronized lossless binary chunks for uploaded high-resolution photos, thumbnails, videos, and re-edited versions.",
+      "type": "object",
+      "properties": {
+        "photoId": { "type": "string" },
+        "variant": { "type": "string", "enum": ["ORIGINAL", "EDITED", "THUMBNAIL", "VIDEO_CHUNK"] },
+        "chunkIndex": { "type": "integer" },
+        "base64Data": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "publicAccess": { "type": "boolean" },
+        "assignedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoId", "variant", "base64Data", "mimeType", "publicAccess", "assignedUids", "createdAt"]
+    },
+    "PhotoFavorite": {
+      "title": "PhotoFavorite",
+      "description": "Client album selection favorite synced live to Admin's Selected for Album list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "photoId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "photoTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "photoId", "clientName", "photoTitle", "createdAt"]
+    },
+    "AlbumSubmission": {
+      "title": "AlbumSubmission",
+      "description": "Final client album print & mood board selection submitted to Admin for wedding or event album printing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "albumTitle": { "type": "string" },
+        "finishStyle": { "type": "string", "enum": ["Velvet Matte", "Metallic Silk", "Fine Art Linen"] },
+        "notes": { "type": "string" },
+        "photoIds": { "type": "array" },
+        "photoTitles": { "type": "array" },
+        "photoCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "IN_DESIGN", "READY_FOR_PRINT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "clientEmail",
+        "albumTitle",
+        "finishStyle",
+        "photoIds",
+        "photoTitles",
+        "photoCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UnlockRequest": {
+      "title": "UnlockRequest",
+      "description": "Razorpay.me / UPI payment verification request submitted by a client to unlock a locked item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "photoId": { "type": "string" },
+        "photoTitle": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "transactionId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "clientEmail",
+        "photoId",
+        "photoTitle",
+        "amountInr",
+        "transactionId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EditRequest": {
+      "title": "EditRequest",
+      "description": "Client retouching request with custom instructions, resolved when Admin uploads a graded/edited version.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "photoId": { "type": "string" },
+        "photoTitle": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "RESOLVED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "photoId",
+        "photoTitle",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmailNotificationLog": {
+      "title": "EmailNotificationLog",
+      "description": "Automated SendGrid Cloud Function email notification audit record.",
+      "type": "object",
+      "properties": {
+        "recipientEmail": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["NEW_UPLOAD", "EDIT_RESOLVED", "UNLOCK_APPROVED", "ALBUM_SUBMITTED"] },
+        "subject": { "type": "string" },
+        "status": { "type": "string", "enum": ["QUEUED", "SENT", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientEmail", "recipientName", "eventType", "subject", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/studio_config/{configId}": {
+      "schema": { "$ref": "#/entities/StudioConfig" },
+      "description": "Global studio settings and interactive watermark configuration."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles, onboarding state, presence, and verified GPS location."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/VaultPhoto" },
+      "description": "Private and public client vault photo and video records."
+    },
+    "/photo_blobs/{blobId}": {
+      "schema": { "$ref": "#/entities/PhotoBlob" },
+      "description": "Synchronized lossless binary chunks for photos, videos, and re-edited variants."
+    },
+    "/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/PhotoFavorite" },
+      "description": "Client album heart selections."
+    },
+    "/album_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/AlbumSubmission" },
+      "description": "Final client album print and mood board submissions."
+    },
+    "/unlock_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/UnlockRequest" },
+      "description": "Razorpay.me / UPI unlock requests and revenue records."
+    },
+    "/edit_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/EditRequest" },
+      "description": "Client photo edit requests."
+    },
+    "/email_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/EmailNotificationLog" },
+      "description": "SendGrid Cloud Function email notification queue and audit logs."
+    }
+  }
+}

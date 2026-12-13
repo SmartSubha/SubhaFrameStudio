@@ -1,0 +1,50 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (request.auth.token.email == 'iamsubha4200@gmail.com' ||
+         request.auth.token.email == 'sanpuianup88@gmail.com');
+    }
+
+    // Studio watermark & branding assets: Super Admin write/delete only
+    match /studio/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write, delete: if isSuperAdmin();
+    }
+
+    // Lossless Photos & Full-Quality Client Videos (no size cap for studio masters)
+    match /photos/{photoId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write, delete: if isSuperAdmin() &&
+        (request.resource == null ||
+         request.resource.contentType.matches('image/.*') ||
+         request.resource.contentType.matches('video/.*'));
+    }
+
+    match /videos/{videoId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write, delete: if isSuperAdmin() &&
+        (request.resource == null || request.resource.contentType.matches('video/.*'));
+    }
+
+    // Client profile avatars: owner write only
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
